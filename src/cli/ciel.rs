@@ -13,7 +13,8 @@ pub(super) const CIEL_VERSION: &str = "3.2.0";
 
 /// Runs ciel with `args`; returns its exit status (2 when it cannot be found or installed).
 pub(super) fn ciel(args: &[String]) -> u8 {
-    let program = match locate(std::env::var_os("PATH").as_deref(), tools_dir().as_deref()) {
+    let path = std::env::var_os("PATH");
+    let program = match locate(path.as_deref(), tools_dir().as_deref(), &imports_ciel) {
         Located::Ready(p) => p,
         Located::Install(venv) => match install(&venv) {
             Ok(p) => p,
@@ -47,8 +48,14 @@ enum Located {
     Nowhere(String),
 }
 
-/// `ciel` on `path` (the `PATH` value), else the private environment under `tools`.
-fn locate(path: Option<&std::ffi::OsStr>, tools: Option<&Path>) -> Located {
+/// `ciel` on `path` (the `PATH` value), else the private environment under `tools`, used only
+/// while `healthy(venv)` holds: a system Python upgrade leaves the environment's `python`
+/// pointing at an interpreter that no longer sees its packages, and it is then rebuilt.
+fn locate(
+    path: Option<&std::ffi::OsStr>,
+    tools: Option<&Path>,
+    healthy: &dyn Fn(&Path) -> bool,
+) -> Located {
     let exe = if cfg!(windows) { "ciel.exe" } else { "ciel" };
     if let Some(found) = path
         .into_iter()
@@ -67,7 +74,7 @@ fn locate(path: Option<&std::ffi::OsStr>, tools: Option<&Path>) -> Located {
     };
     let venv = tools.join(format!("ciel-{CIEL_VERSION}"));
     let bin = venv_bin(&venv, exe);
-    if bin.is_file() && venv.join(DONE).is_file() {
+    if bin.is_file() && venv.join(DONE).is_file() && healthy(&venv) {
         Located::Ready(bin)
     } else {
         Located::Install(venv)
@@ -118,6 +125,25 @@ fn install(venv: &Path) -> Result<PathBuf, String> {
     std::fs::write(venv.join(DONE), CIEL_VERSION)
         .map_err(|e| format!("{}: {e}", venv.display()))?;
     Ok(bin)
+}
+
+/// Whether the environment at `venv` still imports ciel.
+fn imports_ciel(venv: &Path) -> bool {
+    let py = venv_bin(
+        venv,
+        if cfg!(windows) {
+            "python.exe"
+        } else {
+            "python"
+        },
+    );
+    Command::new(py)
+        .args(["-c", "import ciel"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
 }
 
 /// Written into the environment once ciel is installed in it.
@@ -174,7 +200,8 @@ mod tests {
     }
 
     /// A ciel on PATH wins over the private environment; with neither, the environment is
-    /// installed at `<tools>/ciel-<pin>`; one that exists is used as is.
+    /// installed at `<tools>/ciel-<pin>`; one that exists is used while it still imports
+    /// ciel, and rebuilt once it does not.
     #[test]
     fn path_first_then_the_pinned_environment() {
         let root = scratch("locate");
@@ -183,28 +210,38 @@ mod tests {
         std::fs::create_dir_all(&on_path).unwrap();
         let venv = tools.join(format!("ciel-{CIEL_VERSION}"));
         let empty = std::env::join_paths([root.join("nothing")]).unwrap();
+        let ok = |_: &Path| true;
         assert_eq!(
-            locate(Some(&empty), Some(&tools)),
+            locate(Some(&empty), Some(&tools), &ok),
             Located::Install(venv.clone())
         );
-        assert!(matches!(locate(Some(&empty), None), Located::Nowhere(_)));
+        assert!(matches!(
+            locate(Some(&empty), None, &ok),
+            Located::Nowhere(_)
+        ));
         let installed = venv_bin(&venv, exe);
         std::fs::create_dir_all(installed.parent().unwrap()).unwrap();
         std::fs::write(&installed, "").unwrap();
         assert_eq!(
-            locate(Some(&empty), Some(&tools)),
+            locate(Some(&empty), Some(&tools), &ok),
             Located::Install(venv.clone()),
             "an install that never finished is redone"
         );
         std::fs::write(venv.join(DONE), CIEL_VERSION).unwrap();
         assert_eq!(
-            locate(Some(&empty), Some(&tools)),
+            locate(Some(&empty), Some(&tools), &ok),
             Located::Ready(installed)
         );
+        assert_eq!(
+            locate(Some(&empty), Some(&tools), &|_: &Path| false),
+            Located::Install(venv.clone()),
+            "an environment that no longer imports ciel is rebuilt"
+        );
+        assert!(!imports_ciel(&venv), "no python in a fake environment");
         std::fs::write(on_path.join(exe), "").unwrap();
         let path = std::env::join_paths([root.join("nothing"), on_path.clone()]).unwrap();
         assert_eq!(
-            locate(Some(&path), Some(&tools)),
+            locate(Some(&path), Some(&tools), &ok),
             Located::Ready(on_path.join(exe))
         );
         let _ = std::fs::remove_dir_all(&root);

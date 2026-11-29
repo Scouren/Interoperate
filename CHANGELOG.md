@@ -4,6 +4,14 @@ All notable changes to interop are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Each version is tagged
 `v<version>`; within a version, changes are summarized by the date of the commits.
 
+## [Unreleased]
+
+### 2026-11-29
+
+- `schemify-interop ciel` rebuilds its private ciel environment when that environment no
+  longer imports ciel (a system Python upgrade moves the interpreter its `python` points at),
+  instead of failing with `ModuleNotFoundError: ciel`.
+
 ## [0.1.0] - 2026-11-15
 
 ### 2026-11-15
