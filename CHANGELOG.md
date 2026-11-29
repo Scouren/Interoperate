@@ -8,6 +8,12 @@ All notable changes to interop are listed here. The format follows
 
 ### 2026-11-29
 
+- `schemify-interop plugin` speaks Schemify's process-plugin protocol over stdio (handshake with
+  prefix `interop`; one job per line): the tools `interop.virtuoso_export`,
+  `interop.virtuoso_import`, `interop.xschem_export` and `interop.xschem_import`, and the long
+  jobs `pdk.fetch` (ciel `enable`, `fetch`, `ls-remote`, its steps streamed as progress) and
+  `pdk.remote_models`. Each runs the matching subcommand as a child, so Schemify asks for them
+  through its plugin host instead of spawning `schemify-interop ciel` itself.
 - `schemify-interop ciel` rebuilds its private ciel environment when that environment no
   longer imports ciel (a system Python upgrade moves the interpreter its `python` points at),
   instead of failing with `ModuleNotFoundError: ciel`.

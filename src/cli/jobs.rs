@@ -36,6 +36,7 @@ usage: schemify-interop virtuoso-export <project-dir> <cell-file|dir>... -o <fil
        schemify-interop layout-export <project-dir> <bundle-dir>
        schemify-interop layout-import <project-dir> <lib>/<cell>[/<view>] -o <bundle-dir>
        schemify-interop ciel <args>...
+       schemify-interop plugin    (Schemify's process-plugin protocol on stdin/stdout)
 (cell files, .sfyx paths and output paths are relative to <project-dir>; a directory names every
 cell file under it)";
 

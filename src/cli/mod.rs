@@ -16,6 +16,7 @@
 //! | `maestro-results` | `maestro_results` |
 //! | `layout-export`, `layout-import` | `layout` |
 //! | `ciel` | `ciel` |
+//! | `plugin` | `plugin` (Schemify's process-plugin protocol over stdio; runs the others) |
 
 use std::path::{Path, PathBuf};
 
@@ -30,6 +31,8 @@ mod pdk_derived;
 mod pdk_map;
 mod pdk_models;
 mod pdk_scan;
+mod plugin;
+mod plugin_json;
 mod virtuoso_refresh;
 mod virtuoso_remote;
 mod xschem_import;
@@ -79,6 +82,8 @@ pub fn run(args: &[String]) -> u8 {
         Some((cmd, rest)) if cmd == "layout-export" || cmd == "layout-import" => layout(cmd, rest),
         // The PDK store's kit installs: ciel from PATH, else a pinned private copy.
         Some((cmd, rest)) if cmd == "ciel" => ciel(rest),
+        // Schemify's process-plugin protocol on stdio; the tools run the commands above.
+        Some((cmd, rest)) if cmd == "plugin" && rest.is_empty() => plugin::run(),
         _ => {
             eprintln!("{JOB_USAGE}");
             2
