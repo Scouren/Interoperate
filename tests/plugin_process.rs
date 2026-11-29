@@ -1,0 +1,200 @@
+//! `schemify-interop plugin` driven as Schemify's host does (process-plugin protocol): the
+//! handshake, a Virtuoso export through its tool, a long `pdk.fetch` with progress lines (a
+//! stand-in `ciel` first on `PATH`), and the refusals.
+#![cfg(all(feature = "cli", unix))]
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+const INVERTER: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/tests/fixtures/virtuoso/inverter"
+);
+
+struct Plugin {
+    child: Child,
+    to: ChildStdin,
+    from: BufReader<ChildStdout>,
+}
+
+impl Plugin {
+    /// Starts the plugin for `root` with `path_first` ahead of `PATH`; returns it and its hello.
+    fn start(root: &Path, path_first: Option<&Path>) -> (Plugin, String) {
+        let mut path = std::env::var_os("PATH").unwrap_or_default();
+        if let Some(p) = path_first {
+            path = std::env::join_paths(
+                std::iter::once(p.to_owned()).chain(std::env::split_paths(&path)),
+            )
+            .unwrap();
+        }
+        let mut child = Command::new(env!("CARGO_BIN_EXE_schemify-interop"))
+            .arg("plugin")
+            .env("PATH", path)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let to = child.stdin.take().unwrap();
+        let from = BufReader::new(child.stdout.take().unwrap());
+        let mut p = Plugin { child, to, from };
+        p.send(&format!(
+            "{{\"abi\":1,\"root\":{:?},\"op_dir\":{:?}}}",
+            root.to_str().unwrap(),
+            root.join(".schemify/plugins/interop").to_str().unwrap()
+        ));
+        let hello = p.line();
+        (p, hello)
+    }
+
+    fn send(&mut self, line: &str) {
+        writeln!(self.to, "{line}").unwrap();
+    }
+
+    fn line(&mut self) -> String {
+        let mut l = String::new();
+        self.from.read_line(&mut l).unwrap();
+        l.trim_end().to_owned()
+    }
+
+    /// Lines for request `id` up to and including its result or error.
+    fn until_done(&mut self, id: u32) -> Vec<String> {
+        let mut got = Vec::new();
+        loop {
+            let l = self.line();
+            assert!(!l.is_empty(), "plugin closed: {got:?}");
+            let done = l.contains("\"result\"") || l.contains("\"err\"");
+            assert!(l.starts_with(&format!("{{\"id\":{id},")), "{l}");
+            got.push(l);
+            if done {
+                return got;
+            }
+        }
+    }
+}
+
+impl Drop for Plugin {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("sfy-plugin-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+fn copy_tree(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        let t = to.join(e.file_name());
+        if e.path().is_dir() {
+            copy_tree(&e.path(), &t);
+        } else {
+            std::fs::copy(e.path(), t).unwrap();
+        }
+    }
+}
+
+#[test]
+fn the_handshake_names_prefix_and_tools() {
+    let root = scratch("hello");
+    let (_p, hello) = Plugin::start(&root, None);
+    assert!(
+        hello.starts_with("{\"abi\":1,\"prefix\":\"interop\",\"functions\":[]"),
+        "{hello}"
+    );
+    for t in [
+        "interop.virtuoso_export",
+        "interop.virtuoso_import",
+        "interop.xschem_export",
+        "interop.xschem_import",
+        "pdk.fetch",
+        "pdk.remote_models",
+    ] {
+        assert!(hello.contains(&format!("\"{t}\"")), "{t}");
+    }
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn virtuoso_export_writes_the_sfyx_and_its_report() {
+    let root = scratch("export");
+    copy_tree(Path::new(INVERTER), &root);
+    let (mut p, _) = Plugin::start(&root, None);
+    p.send(r#"{"id":1,"tool":"interop.virtuoso_export","args":{"bench":"demo/tb_inv","out":"export/tb_inv.sfyx"}}"#);
+    let got = p.until_done(1);
+    let last = got.last().unwrap();
+    assert!(
+        last.contains("\"result\"") && last.contains("export/tb_inv.report.md"),
+        "{last}"
+    );
+    assert!(root.join("export/tb_inv.sfyx").is_file());
+    assert!(root.join("export/tb_inv.report.md").is_file());
+    p.send(r#"{"id":2,"tool":"interop.virtuoso_export","args":{"bench":"demo/missing","out":"export/x.sfyx"}}"#);
+    let bad = p.until_done(2);
+    assert!(bad.last().unwrap().contains("\"err\""), "{bad:?}");
+    p.send(r#"{"id":3,"tool":"interop.nothing","args":{}}"#);
+    assert!(p.until_done(3).last().unwrap().contains("no such tool"));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A `ciel` that prints version ids on stdout and its steps on stderr, slowly.
+fn fake_ciel(bin: &Path) {
+    std::fs::create_dir_all(bin).unwrap();
+    let f = bin.join("ciel");
+    std::fs::write(
+        &f,
+        "#!/bin/sh\nif [ \"$1\" = ls-remote ]; then echo v2; echo v1; exit 0; fi\n\
+         echo \"step one $*\" >&2; sleep 0.3; echo \"step two\" >&2; sleep 0.3\n\
+         echo done\n",
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[test]
+fn pdk_fetch_streams_progress_then_answers() {
+    let root = scratch("fetch");
+    let bin = root.join("bin");
+    fake_ciel(&bin);
+    let (mut p, _) = Plugin::start(&root, Some(&bin));
+    p.send(r#"{"id":4,"tool":"pdk.fetch","args":{"action":"ls-remote","family":"sky130"}}"#);
+    let got = p.until_done(4);
+    assert!(got.last().unwrap().contains("v2\\nv1\\n"), "{got:?}");
+    p.send(r#"{"id":5,"tool":"pdk.fetch","args":{"family":"sky130","root":".schemify/pdks/sky130/v1/root","libs":["a"],"version":"v1"}}"#);
+    let got = p.until_done(5);
+    let progress: Vec<_> = got.iter().filter(|l| l.contains("\"progress\"")).collect();
+    assert!(progress.len() >= 2, "{got:?}");
+    assert!(
+        progress[0].contains("step one enable --pdk-family sky130 --pdk-root "),
+        "{}",
+        progress[0]
+    );
+    assert!(got.last().unwrap().contains("\"result\""), "{got:?}");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_failing_ciel_is_an_error_with_its_last_lines() {
+    let root = scratch("fail");
+    let bin = root.join("bin");
+    fake_ciel(&bin);
+    let (mut p, _) = Plugin::start(&root, Some(&bin));
+    std::fs::write(
+        bin.join("ciel"),
+        "#!/bin/sh\necho 'network unreachable' >&2\nexit 3\n",
+    )
+    .unwrap();
+    p.send(r#"{"id":6,"tool":"pdk.fetch","args":{"family":"sky130","version":"v1"}}"#);
+    let last = p.until_done(6).pop().unwrap();
+    assert!(
+        last.contains("\"err\"") && last.contains("exit 3") && last.contains("network unreachable"),
+        "{last}"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

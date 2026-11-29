@@ -215,6 +215,7 @@ schemify-interop pdk-map         --scan <dir> (--dump <cdfnames.sfyx> | --host <
 schemify-interop pdk-models      [--host <ssh name>] --root <dir> --entry <relpath>... --from <d> --to <d> -o <outdir>   (d: ngspice|espice|xyce|ltspice|hspice|spectre|vacask; PDK models below)
 schemify-interop pdk-remote-models <project> --host <[user@]host> [--family <f>] [--to <simulator>] [-o <host dir>]   (a remote kit's models for the project's simulator, below)
 schemify-interop ciel            <args>...      (ciel from PATH, else a private venv pinned to ciel 3.2.0 under Schemify's data directory, <data>/tools/ciel-3.2.0; needs python3; install output on stderr, ciel's exit status)
+schemify-interop plugin                         (Schemify's process-plugin protocol on stdio: tools `interop.virtuoso_export`, `interop.virtuoso_import`, `interop.xschem_export`, `interop.xschem_import`, and the long jobs `pdk.fetch` (ciel enable, fetch, ls-remote; its steps as progress lines) and `pdk.remote_models`; relative paths are the project's)
 ```
 
 Paths after `<project>` are relative to it, and a directory stands for every cell file under
