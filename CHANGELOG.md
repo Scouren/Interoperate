@@ -8,8 +8,10 @@ All notable changes to interop are listed here. The format follows
 
 ## 0.3.0 - 2026-11-30
 
-- Fixed: the store's release loads again. Its manifest used a removed form; it now starts
-  `schemify-interop` through the app's shared container (the Zig SDK), and lists that permission.
+- Fixed: the manifest used a removed form; it now starts `schemify-interop` through the app's
+  shared container (the Zig SDK), and lists that permission. Correction: this alone does not make
+  it install. Schemify builds before 2026-11-30 18:20 refuse a package that leaves `pyshim.wasm` to
+  the app, so this release needs a later one.
 - Added: a logo, shown in the store.
 
 ### 2026-11-29
