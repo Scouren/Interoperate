@@ -1,10 +1,13 @@
 schemify 1 project
 
-# Interoperate as a Schemify process plugin: the `schemify-interop` program (on PATH: the
-# nix package, or `cargo install`) speaks the plugin protocol as `schemify-interop plugin`. Its
-# entry file is its tool rows: there is no script. The store installs this repository at a commit;
-# a listing allows 16 grants at most. `network` covers the programs it starts (ciel, ssh).
-plugin interop path tools.records
+# Interoperate as a Schemify plugin: the shared pyshim.wasm container (the app supplies it; this
+# repository ships none), whose warm child is the `schemify-interop` program (on PATH: the nix
+# package, or `cargo install`), which speaks the child protocol as `schemify-interop plugin`. The
+# store installs this repository at a commit; a listing allows 16 grants at most. `network`
+# covers the programs it starts (ciel, ssh); they fetch over https and ssh, so HTTPS_PROXY is
+# read and HTTP_PROXY is not (the 17th grant would pass the cap).
+plugin interop path pyshim.wasm
+  grant spawn:schemify-interop
   grant read_project
   grant write_project
   grant network
@@ -16,13 +19,11 @@ plugin interop path tools.records
   grant read:SSL_CERT_FILE
   grant read:SSL_CERT_DIR
   grant read:HTTPS_PROXY
-  grant read:HTTP_PROXY
   grant read:SSH_AUTH_SOCK
   grant read:VIRTUOSO
   grant read:SFY_CADENCE_ENV
   grant read:CDS_LIC_FILE
-  runtime process
-  argv schemify-interop plugin
+  child schemify-interop plugin
   prefix interop
   tools tools.records
   skill skill.md

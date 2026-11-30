@@ -225,8 +225,8 @@ fn pdk_scan_writes_its_output_to_a_file_and_answers_with_the_status() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// The package at the repository root (what the store installs): a canonical manifest that runs
-/// `schemify-interop plugin`, and tool rows that are exactly the tools the plugin declares.
+/// The package at the repository root (what the store installs): a canonical manifest whose
+/// shared shim (the app's pyshim.wasm) starts `schemify-interop plugin` as its child, and tool rows that are exactly the tools the plugin declares.
 #[test]
 fn the_root_package_declares_the_tools_the_plugin_answers() {
     let manifest = include_str!("../schemify.project");
@@ -241,10 +241,12 @@ fn the_root_package_declares_the_tools_the_plugin_answers() {
         "a store listing allows 16 grants, this asks {grants}"
     );
     for want in [
-        "  runtime process",
-        "  argv schemify-interop plugin",
+        "plugin interop path pyshim.wasm",
+        "  grant spawn:schemify-interop",
+        "  child schemify-interop plugin",
         "  prefix interop",
         "  tools tools.records",
+        "  skill skill.md",
     ] {
         assert!(manifest.lines().any(|l| l == want), "{want}");
     }
