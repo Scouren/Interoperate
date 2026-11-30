@@ -8,6 +8,10 @@ All notable changes to interop are listed here. The format follows
 
 ### 2026-11-29
 
+- The repository root is a Schemify package for the store: `schemify.project` is a process
+  plugin (`schemify-interop plugin`, grants, `run_process` consent) and `tools.records` its tool
+  rows (the agent's `interop.*` tools and the capabilities the PDK store asks for). The wasm
+  guest's manifest moved to `wasm/schemify.project`.
 - `schemify-interop plugin` also declares `interop.install_skill`, `interop.virtuoso_pull`,
   `interop.virtuoso_push` and the PDK store's local steps `pdk.models` (model conversion,
   exit 1 answered as `notes`) and `pdk.scan` (a remote kit's script and the scan of its frames,

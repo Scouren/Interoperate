@@ -144,15 +144,23 @@ schemify 1 project
 ```
 
 ```lua
--- project.lua
+-- project.lua (or the store's Install button: Schemify asks for the grants below)
 schemify.pack.add {
   { src = "https://github.com/Scouren/Interoperate", name = "interop",
-    grant = { "read_project", "write_project" }, fuel = 100000000000 },
+    grant = { "run_process", "read_project", "write_project", "network",
+              "spawn:ciel", "spawn:ssh", "read:HOME", "read:SSH_AUTH_SOCK" } },
 }
 ```
 
-To pin your own build instead of the copy inside Schemify, copy `interop.wasm` and
-`schemify.project` from this repository into `plugins/interop/` and use
+The package at this repository's root (`schemify.project`, `tools.records`) is a *process plugin*:
+Schemify starts `schemify-interop plugin` (the program on `PATH`: `nix run`, or `cargo install`)
+and talks to it over stdio. It adds the agent tools `interop.*` and answers the PDK store's
+`pdk.*` steps. Without it installed the store says "install Interoperate to <action>". The grants
+of the manifest are what the child may see (`read:NAME` variables) and do (`run_process` is the
+person's consent to start a program).
+
+The older wasm guest is still built (`./build.sh`; manifest `wasm/schemify.project`). To pin it:
+copy `interop.wasm` and `wasm/schemify.project` into `plugins/interop/` and use
 `{ path = "plugins/interop", name = "interop", grant = { … }, fuel = 100000000000 }`. Each
 person who opens the project trusts it once before its plugins load.
 
