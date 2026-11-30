@@ -68,6 +68,8 @@ pub mod pdk_models;
 #[cfg(feature = "cli")]
 pub mod pdk_scan;
 pub mod profile;
+#[cfg(feature = "cli")]
+pub mod reads;
 pub mod remap;
 pub mod report;
 pub mod sfyx;

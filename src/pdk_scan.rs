@@ -157,7 +157,7 @@ pub fn run(args: &[String], stdin: &[u8]) -> (Vec<u8>, u8) {
                 if !c.starts_with(&root) {
                     return Err(true);
                 }
-                let bytes = std::fs::read(&c).map_err(|_| false)?;
+                let bytes = crate::reads::read(&c).map_err(|_| false)?;
                 Ok(String::from_utf8_lossy(&bytes).into_owned())
             },
         );

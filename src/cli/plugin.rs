@@ -15,6 +15,10 @@
 //! Relative paths in `args` are the project's. Tools run on threads, so one long `pdk.fetch`
 //! never holds up an export.
 //!
+//! Every answer carries `"reads"`: the kit files the command opened (PDK models, technology and
+//! xschemrc files, Virtuoso dumps outside the project, an installed kit's cells), through
+//! [`crate::reads`], for Schemify's kit-learn report.
+//!
 //! | Tool | Subcommand | `args` |
 //! |---|---|---|
 //! | `interop.virtuoso_export` | `virtuoso-export` | `bench`, `out`, `project?`, `core_cells?` (true or 1), `libs?` |
@@ -38,6 +42,7 @@ use std::io::{BufRead, Read, Write};
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
 use super::plugin_json::{Json, parse, quote};
@@ -62,6 +67,8 @@ const TOOLS: [&str; 11] = [
 ];
 /// The longest answer text, bytes (the host's lines are at most 64 KiB); the tail is kept.
 const TEXT_MAX: usize = 24 * 1024;
+/// Most kit files one answer names (the host keeps at most this many an answer).
+const READS_MAX: usize = 256;
 /// Progress lines come at most this often; the host shows the latest.
 const PROGRESS_GAP: Duration = Duration::from_millis(100);
 
@@ -109,9 +116,14 @@ pub(super) fn run() -> u8 {
                         &format!("{{\"id\":{id},\"progress\":{}}}", quote(text)),
                     );
                 };
-                let reply = match tool_run(root, &tool, &args, &progress) {
-                    Ok(result) => format!("{{\"id\":{id},\"result\":{result}}}"),
-                    Err(msg) => format!("{{\"id\":{id},\"err\":{{\"msg\":{}}}}}", quote(&msg)),
+                let (outcome, reads) = tool_run(root, &tool, &args, &progress);
+                let reads = reads_json(&reads);
+                let reply = match outcome {
+                    Ok(result) => format!("{{\"id\":{id},\"result\":{result},{reads}}}"),
+                    Err(msg) => format!(
+                        "{{\"id\":{id},\"err\":{{\"msg\":{}}},{reads}}}",
+                        quote(&msg)
+                    ),
                 };
                 send(out, &reply);
             });
@@ -129,10 +141,27 @@ fn send(out: &Mutex<std::io::Stdout>, line: &str) {
     let _ = writeln!(o, "{line}").and_then(|()| o.flush());
 }
 
-/// Runs `tool` with `args` in the project `root`: the result's JSON object, or why not.
-fn tool_run(root: &Path, tool: &str, args: &Json, progress: &dyn Fn(&str)) -> Outcome {
-    let plan = plan(root, tool, args)?;
-    let (code, stdout, stderr) = spawn_self(root, &plan, progress)?;
+/// Runs `tool` with `args` in the project `root`: the result's JSON object, or why not, and the
+/// kit files the command opened (see [`kit_reads`]).
+fn tool_run(
+    root: &Path,
+    tool: &str,
+    args: &Json,
+    progress: &dyn Fn(&str),
+) -> (Outcome, Vec<String>) {
+    let plan = match plan(root, tool, args) {
+        Ok(p) => p,
+        Err(e) => return (Err(e), Vec::new()),
+    };
+    let log = reads_log();
+    let ran = spawn_self(root, &plan, &log, progress);
+    let reads = kit_reads(root, &log);
+    (finish(root, &plan, ran), reads)
+}
+
+/// The answer of a finished command.
+fn finish(root: &Path, plan: &Plan, ran: Result<(i32, String, String), String>) -> Outcome {
+    let (code, stdout, stderr) = ran?;
     // Exit 1 is a refusal (problems on stderr), except where it means written with notes
     // (`pdk-remote-models`, `pdk-models`); `pdk-scan` answers in its output whatever its status.
     let notes = code == 1 && plan.notes_ok;
@@ -456,6 +485,7 @@ fn slash_path(p: &Path) -> String {
 fn spawn_self(
     root: &Path,
     plan: &Plan,
+    reads_log: &Path,
     progress: &dyn Fn(&str),
 ) -> Result<(i32, String, String), String> {
     let argv = &plan.argv;
@@ -483,6 +513,7 @@ fn spawn_self(
     let mut child = Command::new(exe)
         .args(argv)
         .current_dir(root)
+        .env(crate::reads::ENV, reads_log)
         .stdin(stdin)
         .stdout(stdout)
         .stderr(Stdio::piped())
@@ -520,6 +551,44 @@ fn spawn_self(
     });
     let status = child.wait().map_err(|e| format!("{}: {e}", argv[0]))?;
     Ok((status.code().unwrap_or(-1), stdout, stderr))
+}
+
+/// A fresh file for one command's read log.
+fn reads_log() -> PathBuf {
+    static N: AtomicU32 = AtomicU32::new(0);
+    std::env::temp_dir().join(format!(
+        "sfy-reads-{}-{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
+/// The files the command logged in `log` (then removed) that are kit files: opened outside the
+/// project, or under its `.schemify/pdks/` (an installed kit's cells), sorted, each once, at most
+/// [`READS_MAX`]. The project's own cells and benches are the person's, not a kit's.
+fn kit_reads(root: &Path, log: &Path) -> Vec<String> {
+    let text = std::fs::read_to_string(log).unwrap_or_default();
+    let _ = std::fs::remove_file(log);
+    let root = std::path::absolute(root).unwrap_or_else(|_| root.to_path_buf());
+    let pdks = root.join(".schemify").join("pdks");
+    let mut v: Vec<String> = text
+        .lines()
+        .filter(|l| {
+            let p = Path::new(l);
+            p.is_absolute() && (!p.starts_with(&root) || p.starts_with(&pdks))
+        })
+        .map(str::to_owned)
+        .collect();
+    v.sort();
+    v.dedup();
+    v.truncate(READS_MAX);
+    v
+}
+
+/// `"reads":[…]` for an answer.
+fn reads_json(reads: &[String]) -> String {
+    let items: Vec<String> = reads.iter().map(|r| quote(r)).collect();
+    format!("\"reads\":[{}]", items.join(","))
 }
 
 /// The last `n` non-empty lines of `text`, joined with `; `.
@@ -673,6 +742,29 @@ mod tests {
         ] {
             assert!(plan(root, t, &j(a)).is_err(), "{t} {a}");
         }
+    }
+
+    #[test]
+    fn only_kit_files_are_reported() {
+        let dir = std::env::temp_dir().join(format!("sfy-kit-reads-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("log");
+        let root = dir.join("proj");
+        let mine = root.join("lib/a.shprim");
+        let kit = root.join(".schemify/pdks/f/v/lib/x.shprim");
+        let outside = dir.join("kit/models.lib");
+        let lines = [&outside, &mine, &kit, &outside, Path::new("rel/x")]
+            .map(|p| p.to_str().unwrap())
+            .join("\n");
+        std::fs::write(&log, lines).unwrap();
+        let got = kit_reads(&root, &log);
+        assert_eq!(got, [outside.to_str().unwrap(), kit.to_str().unwrap()]); // sorted, once each
+        assert!(!log.exists(), "the log is removed");
+        assert_eq!(
+            reads_json(&["/a".into(), "/b\"".into()]),
+            r#""reads":["/a","/b\""]"#
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

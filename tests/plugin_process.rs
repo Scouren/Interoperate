@@ -270,3 +270,77 @@ fn the_root_package_declares_the_tools_the_plugin_answers() {
     assert_eq!(declared, rows.len(), "{hello}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The answer's `"reads"` list, in order.
+fn reads_of(line: &str) -> Vec<String> {
+    let at = line.find("\"reads\":[").expect("an answer carries reads") + "\"reads\":[".len();
+    let body = &line[at..at + line[at..].find(']').unwrap()];
+    body.split(',')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.trim_matches('"').to_owned())
+        .collect()
+}
+
+#[test]
+fn answers_name_the_kit_files_the_command_opened_and_not_the_projects_own() {
+    // A kit outside the project: pdk.models opens its files, every one is reported.
+    let root = scratch("reads");
+    let kit = scratch("reads-kit");
+    copy_tree(
+        Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/pdk_scan/spectre"
+        )),
+        &kit,
+    );
+    let (mut p, _) = Plugin::start(&root, None);
+    let args = format!(
+        r#"{{"id":1,"tool":"pdk.models","args":{{"root":{:?},"entries":["top.scs"],"from":"spectre","to":"spice","out":"out/models"}}}}"#,
+        kit.to_str().unwrap()
+    );
+    p.send(&args);
+    let last = p.until_done(1).pop().unwrap();
+    let reads = reads_of(&last);
+    assert!(reads.iter().any(|r| r.ends_with("/top.scs")), "{last}");
+    assert!(reads.len() >= 2, "the included files too: {last}");
+    assert!(
+        reads
+            .iter()
+            .all(|r| r.starts_with(kit.canonicalize().unwrap().to_str().unwrap())),
+        "{reads:?}"
+    );
+    // A failure still says what it read (here: nothing).
+    p.send(r#"{"id":2,"tool":"pdk.models","args":{"root":"/nonexistent-kit","entries":["a"],"from":"spectre","to":"spice","out":"out/x"}}"#);
+    let last = p.until_done(2).pop().unwrap();
+    assert!(reads_of(&last).is_empty(), "{last}");
+    // The project's own cells are the person's: an export reads them and reports none.
+    let proj = scratch("reads-proj");
+    copy_tree(Path::new(INVERTER), &proj);
+    let (mut q, _) = Plugin::start(&proj, None);
+    q.send(r#"{"id":3,"tool":"interop.virtuoso_export","args":{"bench":"demo/tb_inv","out":"export/tb.sfyx"}}"#);
+    let last = q.until_done(3).pop().unwrap();
+    assert!(
+        last.contains("\"result\"") && reads_of(&last).is_empty(),
+        "{last}"
+    );
+    // An installed kit's cells (under .schemify/pdks) are kit files, even inside the project.
+    let installed = proj.join(".schemify/pdks/fam/v1/lib");
+    copy_tree(&proj.join("analogLib"), &installed.join("analogLib"));
+    std::fs::write(
+        installed.join("schemify.project"),
+        "schemify 1 project\n\nlib analogLib path analogLib\n",
+    )
+    .unwrap();
+    q.send(r#"{"id":4,"tool":"interop.xschem_export","args":{"project":".schemify/pdks/fam/v1/lib","cells":["."],"out":"../export/xschem"}}"#);
+    let last = q.until_done(4).pop().unwrap();
+    let reads = reads_of(&last);
+    assert!(
+        reads
+            .iter()
+            .any(|r| r.contains("/.schemify/pdks/fam/v1/lib/analogLib/")),
+        "{last}"
+    );
+    for d in [&root, &kit, &proj] {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
