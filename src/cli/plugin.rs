@@ -17,12 +17,22 @@
 //!
 //! | Tool | Subcommand | `args` |
 //! |---|---|---|
-//! | `interop.virtuoso_export` | `virtuoso-export` | `bench`, `out`, `core_cells?` (true or 1), `libs?` |
-//! | `interop.virtuoso_import` | `virtuoso-import` | `sfyx`, `analoglib?`, `libs?` |
-//! | `interop.xschem_export` | `xschem-export` | `cells`, `out` |
+//! | `interop.virtuoso_export` | `virtuoso-export` | `bench`, `out`, `project?`, `core_cells?` (true or 1), `libs?` |
+//! | `interop.virtuoso_import` | `virtuoso-import` | `sfyx`, `project?`, `analoglib?`, `libs?` |
+//! | `interop.xschem_export` | `xschem-export` | `cells`, `out`, `project?` |
 //! | `interop.xschem_import` | `xschem-import` | `libs`, `out`, `roots?`, `models?`, `xschemrc?`, `no_core?` |
+//! | `interop.install_skill` | `install-skill` | `dir` |
+//! | `interop.virtuoso_pull` | `virtuoso-pull` | `host`, `vlib`, `cells?`, `refs?`, `no_maestro?`, `analoglib?`, `libs?` |
+//! | `interop.virtuoso_push` | `virtuoso-push` | `cells`, `host`, `into?`, `overwrite?`, `callbacks?`, `core_cells?`, `libs?` |
 //! | `pdk.fetch` | `ciel` | `action` (`enable`, `fetch`, `ls-remote`), `family`, `root?`, `version?`, `libs?` |
+//! | `pdk.models` | `pdk-models` | `root`, `entries`, `from`, `to`, `out` (exit 1: `notes`) |
+//! | `pdk.scan` | `pdk-scan` | `action` (`remote_script`, `scan`), `out_file`, and for `scan`: `stdin_file`, `dialect`, `entry`, `section?`, `lib?` |
 //! | `pdk.remote_models` | `pdk-remote-models` | `host`, `family?`, `to?`, `out?` |
+//!
+//! `project` is a project-relative directory the other paths of the call are relative to (a
+//! library's own project); every path written must stay inside the project. `pdk.scan` reads and
+//! writes files (kit frames and scan output are larger than a line): the answer's `status` is the
+//! scan's own exit status and its output is in `out_file`.
 
 use std::io::{BufRead, Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -37,12 +47,17 @@ const ABI: u64 = 1;
 /// The prefix of the manifest; `pdk.*` tools are named by what they provide, not by it.
 const PREFIX: &str = "interop";
 /// Every tool, as declared in the handshake.
-const TOOLS: [&str; 6] = [
+const TOOLS: [&str; 11] = [
     "interop.virtuoso_export",
     "interop.virtuoso_import",
     "interop.xschem_export",
     "interop.xschem_import",
+    "interop.install_skill",
+    "interop.virtuoso_pull",
+    "interop.virtuoso_push",
     "pdk.fetch",
+    "pdk.models",
+    "pdk.scan",
     "pdk.remote_models",
 ];
 /// The longest answer text, bytes (the host's lines are at most 64 KiB); the tail is kept.
@@ -117,10 +132,11 @@ fn send(out: &Mutex<std::io::Stdout>, line: &str) {
 /// Runs `tool` with `args` in the project `root`: the result's JSON object, or why not.
 fn tool_run(root: &Path, tool: &str, args: &Json, progress: &dyn Fn(&str)) -> Outcome {
     let plan = plan(root, tool, args)?;
-    let (code, stdout, stderr) = spawn_self(root, &plan.argv, progress)?;
-    // Exit 1 is a refusal (problems on stderr), except `pdk-remote-models`: written, with notes.
-    let notes = code == 1 && tool == "pdk.remote_models";
-    if code != 0 && !notes {
+    let (code, stdout, stderr) = spawn_self(root, &plan, progress)?;
+    // Exit 1 is a refusal (problems on stderr), except where it means written with notes
+    // (`pdk-remote-models`, `pdk-models`); `pdk-scan` answers in its output whatever its status.
+    let notes = code == 1 && plan.notes_ok;
+    if code != 0 && !notes && !plan.any_status {
         let why = tail(&stderr, 12);
         let why = if why.is_empty() {
             tail(&stdout, 12)
@@ -136,7 +152,7 @@ fn tool_run(root: &Path, tool: &str, args: &Json, progress: &dyn Fn(&str)) -> Ou
         .map(|f| quote(f))
         .collect();
     Ok(format!(
-        "{{\"output\":{},\"files\":[{}]{}}}",
+        "{{\"output\":{},\"files\":[{}],\"status\":{code}{}}}",
         quote(&clip(&stdout)),
         files.join(","),
         if notes { ",\"notes\":true" } else { "" }
@@ -144,9 +160,36 @@ fn tool_run(root: &Path, tool: &str, args: &Json, progress: &dyn Fn(&str)) -> Ou
 }
 
 /// The subcommand a tool runs, and the project files it writes.
+#[derive(Default)]
 struct Plan {
     argv: Vec<String>,
     files: Vec<String>,
+    /// A file (project-relative) the child reads as its stdin, and one its stdout goes to:
+    /// what is too large for a line of the protocol.
+    stdin: Option<String>,
+    stdout: Option<String>,
+    /// Exit 1 is "written, with notes", not a failure.
+    notes_ok: bool,
+    /// Any exit status is an answer (the output says what went wrong).
+    any_status: bool,
+}
+
+/// `p` as a path below the project root, lexically: `base/p` with `.` and `..` resolved; `None`
+/// when it is absolute or leaves the root.
+fn below(base: &str, p: &str) -> Option<String> {
+    let mut parts: Vec<&str> = Vec::new();
+    let joined = Path::new(base).join(p);
+    for c in joined.components() {
+        match c {
+            Component::Normal(n) => parts.push(n.to_str()?),
+            Component::ParentDir => {
+                parts.pop()?;
+            }
+            Component::CurDir => {}
+            Component::RootDir | Component::Prefix(_) => return None,
+        }
+    }
+    Some(parts.join("/"))
 }
 
 fn plan(root: &Path, tool: &str, a: &Json) -> Result<Plan, String> {
@@ -154,19 +197,27 @@ fn plan(root: &Path, tool: &str, a: &Json) -> Result<Plan, String> {
         a.str(k)
             .ok_or(format!("{tool}: `{k}` (a string) is required"))
     };
-    // A path the tool writes under: the project's own, never absolute or with `..`.
+    // The project the paths of the call are relative to (default: the root itself).
+    let base = match a.str("project") {
+        None => "",
+        Some(p) => &below("", p).ok_or(format!(
+            "{tool}: `project` must stay inside the project: {p}"
+        ))?,
+    };
+    let base = base.to_owned();
+    // A path the tool writes under: inside the project, never absolute or leaving it.
     let into = |k: &str| {
         let p = need(k)?;
-        let escapes = Path::new(p).components().any(|c| {
-            matches!(
-                c,
-                Component::ParentDir | Component::RootDir | Component::Prefix(_)
-            )
-        });
-        if escapes {
-            return Err(format!("{tool}: `{k}` must stay inside the project: {p}"));
-        }
-        Ok(p)
+        below(&base, p)
+            .map(|_| p)
+            .ok_or(format!("{tool}: `{k}` must stay inside the project: {p}"))
+    };
+    // The same for a path relative to the root itself (the child runs there).
+    let from_root = |k: &str| {
+        let p = need(k)?;
+        below("", p)
+            .map(|_| p)
+            .ok_or(format!("{tool}: `{k}` must stay inside the project: {p}"))
     };
     let list = |k: &str| match a.get(k) {
         None | Some(Json::Null) => Ok(Vec::new()),
@@ -174,55 +225,66 @@ fn plan(root: &Path, tool: &str, a: &Json) -> Result<Plan, String> {
             .strs(k)
             .ok_or(format!("{tool}: `{k}` must be a list of strings")),
     };
-    let abs = |p: &str| slash_path(&root.join(p));
-    let root_s = slash_path(root);
-    let mut argv: Vec<String> = Vec::new();
-    let mut push = |v: &[&str]| argv.extend(v.iter().map(|s| (*s).to_owned()));
+    let project = if base.is_empty() {
+        slash_path(root)
+    } else {
+        slash_path(&root.join(&base))
+    };
+    let mut pl = Plan::default();
+    let mut push = |v: &[&str]| pl.argv.extend(v.iter().map(|s| (*s).to_owned()));
     let mut files = Vec::new();
+    let (mut stdin, mut stdout) = (None, None);
+    let (mut notes_ok, mut any_status) = (false, false);
     match tool {
         "interop.virtuoso_export" => {
             let (out, bench) = (into("out")?, need("bench")?);
-            push(&["virtuoso-export", &root_s, &cell(root, bench), "-o", out]);
+            push(&[
+                "virtuoso-export",
+                &project,
+                &cell(&root.join(&base), bench),
+                "-o",
+                out,
+            ]);
             if a.flag("core_cells") {
                 push(&["--core-cells"]);
             }
             for l in list("libs")? {
                 push(&["--lib", l]);
             }
-            let base = out.strip_suffix(".sfyx").unwrap_or(out);
-            files = vec![
+            let stem = out.strip_suffix(".sfyx").unwrap_or(out);
+            for f in [
                 out.to_owned(),
-                format!("{base}.report.md"),
-                format!("{base}.report.txt"),
-            ];
+                format!("{stem}.report.md"),
+                format!("{stem}.report.txt"),
+            ] {
+                files.push(below(&base, &f).unwrap_or_default());
+            }
         }
         "interop.virtuoso_import" => {
             let sfyx = need("sfyx")?;
-            push(&["virtuoso-import", &root_s, sfyx]);
+            push(&["virtuoso-import", &project, sfyx]);
             if a.flag("analoglib") {
                 push(&["--analoglib"]);
             }
             for l in list("libs")? {
                 push(&["--lib", l]);
             }
-            files = vec![format!(
-                "{}.report.md",
-                sfyx.strip_suffix(".sfyx").unwrap_or(sfyx)
-            )];
+            let stem = sfyx.strip_suffix(".sfyx").unwrap_or(sfyx);
+            files = vec![below(&base, &format!("{stem}.report.md")).unwrap_or_default()];
         }
         "interop.xschem_export" => {
             let out = into("out")?;
-            push(&["xschem-export", &root_s]);
+            push(&["xschem-export", &project]);
             for c in list("cells")? {
-                push(&[&cell(root, c)]);
+                push(&[&cell(&root.join(&base), c)]);
             }
             push(&["-o", out]);
         }
         "interop.xschem_import" => {
-            let out = into("out")?;
+            let out = from_root("out")?;
             push(&["xschem-import"]);
             for l in list("libs")? {
-                push(&[&abs(l)]);
+                push(&[l]);
             }
             for (key, flag) in [
                 ("roots", "--root"),
@@ -230,14 +292,68 @@ fn plan(root: &Path, tool: &str, a: &Json) -> Result<Plan, String> {
                 ("xschemrc", "--xschemrc"),
             ] {
                 for v in list(key)? {
-                    push(&[flag, &abs(v)]);
+                    push(&[flag, v]);
                 }
             }
             if a.flag("no_core") {
                 push(&["--no-core"]);
             }
-            push(&["-o", &abs(out)]);
+            push(&["-o", out]);
             files = vec![format!("{}/import-report.md", out.trim_end_matches('/'))];
+        }
+        "interop.install_skill" => {
+            let dir = into("dir")?;
+            push(&["install-skill", dir]);
+            files = vec![
+                format!("{}/schemify.il", dir.trim_end_matches('/')),
+                format!("{}/sfy_probe.il", dir.trim_end_matches('/')),
+            ];
+        }
+        "interop.virtuoso_pull" => {
+            push(&[
+                "virtuoso-pull",
+                &project,
+                "--host",
+                need("host")?,
+                "--vlib",
+                need("vlib")?,
+            ]);
+            for c in list("cells")? {
+                push(&["--cell", c]);
+            }
+            for r in list("refs")? {
+                push(&["--ref", r]);
+            }
+            for (key, flag) in [("no_maestro", "--no-maestro"), ("analoglib", "--analoglib")] {
+                if a.flag(key) {
+                    push(&[flag]);
+                }
+            }
+            for l in list("libs")? {
+                push(&["--lib", l]);
+            }
+        }
+        "interop.virtuoso_push" => {
+            push(&["virtuoso-push", &project]);
+            for c in list("cells")? {
+                push(&[&cell(&root.join(&base), c)]);
+            }
+            push(&["--host", need("host")?]);
+            if let Some(v) = a.str("into") {
+                push(&["--into", v]);
+            }
+            for (key, flag) in [
+                ("overwrite", "--overwrite"),
+                ("callbacks", "--callbacks"),
+                ("core_cells", "--core-cells"),
+            ] {
+                if a.flag(key) {
+                    push(&[flag]);
+                }
+            }
+            for l in list("libs")? {
+                push(&["--lib", l]);
+            }
         }
         "pdk.fetch" => {
             let action = a.str("action").unwrap_or("enable");
@@ -247,8 +363,8 @@ fn plan(root: &Path, tool: &str, a: &Json) -> Result<Plan, String> {
                 ));
             }
             push(&["ciel", action, "--pdk-family", need("family")?]);
-            if let Some(r) = a.str("root").map(|_| into("root")).transpose()? {
-                push(&["--pdk-root", &abs(r)]);
+            if a.str("root").is_some() {
+                push(&["--pdk-root", &slash_path(&root.join(from_root("root")?))]);
             }
             for l in list("libs")? {
                 push(&["-l", l]);
@@ -257,22 +373,75 @@ fn plan(root: &Path, tool: &str, a: &Json) -> Result<Plan, String> {
                 push(&[v]);
             }
         }
+        "pdk.models" => {
+            push(&["pdk-models", "--root", need("root")?]);
+            for e in list("entries")? {
+                push(&["--entry", e]);
+            }
+            push(&[
+                "--from",
+                need("from")?,
+                "--to",
+                need("to")?,
+                "-o",
+                from_root("out")?,
+            ]);
+            notes_ok = true;
+        }
+        "pdk.scan" => {
+            match need("action")? {
+                "remote_script" => push(&["pdk-scan", "--remote-script"]),
+                "scan" => {
+                    push(&["pdk-scan", "--stdin", "--dialect", need("dialect")?]);
+                    push(&["--entry", need("entry")?]);
+                    if let Some(v) = a.str("section") {
+                        push(&["--section", v]);
+                    }
+                    if let Some(v) = a.str("lib") {
+                        push(&["--lib", v]);
+                    }
+                    stdin = Some(from_root("stdin_file")?.to_owned());
+                }
+                other => {
+                    return Err(format!(
+                        "pdk.scan: action `{other}` is not remote_script or scan"
+                    ));
+                }
+            }
+            stdout = Some(from_root("out_file")?.to_owned());
+            any_status = true;
+        }
         "pdk.remote_models" => {
-            push(&["pdk-remote-models", &root_s, "--host", need("host")?]);
+            push(&[
+                "pdk-remote-models",
+                &slash_path(root),
+                "--host",
+                need("host")?,
+            ]);
             for (key, flag) in [("family", "--family"), ("to", "--to"), ("out", "-o")] {
                 if let Some(v) = a.str(key) {
                     push(&[flag, v]);
                 }
             }
+            notes_ok = true;
         }
         _ => return Err(format!("{tool}: this plugin has no such tool")),
     }
-    Ok(Plan { argv, files })
+    files.retain(|f| !f.is_empty());
+    if let Some(o) = &stdout {
+        files.push(o.clone());
+    }
+    pl.files = files;
+    pl.stdin = stdin;
+    pl.stdout = stdout;
+    pl.notes_ok = notes_ok;
+    pl.any_status = any_status;
+    Ok(pl)
 }
 
-/// `bench` as a project-relative cell file: itself, or `<bench>.shbench` when only that exists.
-fn cell(root: &Path, bench: &str) -> String {
-    if !root.join(bench).exists() && root.join(format!("{bench}.shbench")).exists() {
+/// `bench` as a cell file below `dir`: itself, or `<bench>.shbench` when only that exists.
+fn cell(dir: &Path, bench: &str) -> String {
+    if !dir.join(bench).exists() && dir.join(format!("{bench}.shbench")).exists() {
         return format!("{bench}.shbench");
     }
     bench.to_owned()
@@ -286,24 +455,47 @@ fn slash_path(p: &Path) -> String {
 /// (at most every [`PROGRESS_GAP`]). Returns its exit code, stdout and stderr.
 fn spawn_self(
     root: &Path,
-    argv: &[String],
+    plan: &Plan,
     progress: &dyn Fn(&str),
 ) -> Result<(i32, String, String), String> {
+    let argv = &plan.argv;
     let exe = std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?;
+    let file = |f: &String, w: bool| {
+        let p = root.join(f);
+        if w {
+            if let Some(d) = p.parent() {
+                let _ = std::fs::create_dir_all(d);
+            }
+            std::fs::File::create(&p).map(Stdio::from)
+        } else {
+            std::fs::File::open(&p).map(Stdio::from)
+        }
+        .map_err(|e| format!("{}: {e}", p.display()))
+    };
+    let stdin = plan
+        .stdin
+        .as_ref()
+        .map_or(Ok(Stdio::null()), |f| file(f, false))?;
+    let stdout = plan
+        .stdout
+        .as_ref()
+        .map_or(Ok(Stdio::piped()), |f| file(f, true))?;
     let mut child = Command::new(exe)
         .args(argv)
         .current_dir(root)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
+        .stdin(stdin)
+        .stdout(stdout)
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("{}: {e}", argv[0]))?;
-    let mut so = child.stdout.take().ok_or("no stdout")?;
+    let mut so = child.stdout.take();
     let se = child.stderr.take().ok_or("no stderr")?;
     let (stdout, stderr) = std::thread::scope(|s| {
         let out = s.spawn(move || {
             let mut t = Vec::new();
-            let _ = so.read_to_end(&mut t);
+            if let Some(so) = so.as_mut() {
+                let _ = so.read_to_end(&mut t);
+            }
             String::from_utf8_lossy(&t).into_owned()
         });
         let (mut err, mut last) = (String::new(), None::<Instant>);
@@ -379,6 +571,63 @@ mod tests {
         assert_eq!(p.files[1], "export/tb.report.md");
         let p = plan(
             root,
+            "interop.xschem_export",
+            &j(r#"{"project":"k/lib","cells":["."],"out":"../export/xschem"}"#),
+        )
+        .unwrap();
+        assert_eq!(
+            p.argv,
+            ["xschem-export", "/p/k/lib", ".", "-o", "../export/xschem"]
+        );
+        let p = plan(
+            root,
+            "pdk.models",
+            &j(r#"{"root":"/kit","entries":["a.lib","b.lib"],"from":"spice","to":"xyce","out":"k/export/xyce"}"#),
+        )
+        .unwrap();
+        assert_eq!(
+            p.argv,
+            [
+                "pdk-models",
+                "--root",
+                "/kit",
+                "--entry",
+                "a.lib",
+                "--entry",
+                "b.lib",
+                "--from",
+                "spice",
+                "--to",
+                "xyce",
+                "-o",
+                "k/export/xyce"
+            ]
+        );
+        assert!(p.notes_ok && !p.any_status);
+        let p = plan(
+            root,
+            "pdk.scan",
+            &j(r#"{"action":"scan","dialect":"spice","entry":"/h/k.lib","lib":"t","stdin_file":".schemify/f.in","out_file":".schemify/f.out"}"#),
+        )
+        .unwrap();
+        assert_eq!(
+            p.argv,
+            [
+                "pdk-scan",
+                "--stdin",
+                "--dialect",
+                "spice",
+                "--entry",
+                "/h/k.lib",
+                "--lib",
+                "t"
+            ]
+        );
+        assert_eq!(p.stdin.as_deref(), Some(".schemify/f.in"));
+        assert_eq!(p.stdout.as_deref(), Some(".schemify/f.out"));
+        assert!(p.any_status);
+        let p = plan(
+            root,
             "pdk.fetch",
             &j(r#"{"family":"sky130","root":".schemify/k","libs":["l"],"version":"v1"}"#),
         )
@@ -407,6 +656,19 @@ mod tests {
             ),
             ("interop.xschem_export", r#"{"cells":["a"],"out":"/etc"}"#),
             ("pdk.fetch", r#"{"family":"x","root":"a/../../b"}"#),
+            (
+                "interop.xschem_export",
+                r#"{"project":"k","cells":["."],"out":"../../x"}"#,
+            ),
+            (
+                "pdk.scan",
+                r#"{"action":"remote_script","out_file":"/tmp/x"}"#,
+            ),
+            ("pdk.scan", r#"{"action":"nope","out_file":"x"}"#),
+            (
+                "pdk.models",
+                r#"{"root":"/k","entries":[],"from":"a","to":"b","out":"../x"}"#,
+            ),
             ("nope", "{}"),
         ] {
             assert!(plan(root, t, &j(a)).is_err(), "{t} {a}");

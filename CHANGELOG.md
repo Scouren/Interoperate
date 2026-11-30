@@ -8,6 +8,12 @@ All notable changes to interop are listed here. The format follows
 
 ### 2026-11-29
 
+- `schemify-interop plugin` also declares `interop.install_skill`, `interop.virtuoso_pull`,
+  `interop.virtuoso_push` and the PDK store's local steps `pdk.models` (model conversion,
+  exit 1 answered as `notes`) and `pdk.scan` (a remote kit's script and the scan of its frames,
+  through `stdin_file` and `out_file`: the answer's `status` is the scan's own). The export tools
+  take a `project` directory the other paths are relative to; every path written must stay
+  inside the project.
 - `schemify-interop plugin` speaks Schemify's process-plugin protocol over stdio (handshake with
   prefix `interop`; one job per line): the tools `interop.virtuoso_export`,
   `interop.virtuoso_import`, `interop.xschem_export` and `interop.xschem_import`, and the long

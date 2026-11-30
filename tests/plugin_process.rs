@@ -198,3 +198,29 @@ fn a_failing_ciel_is_an_error_with_its_last_lines() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn pdk_scan_writes_its_output_to_a_file_and_answers_with_the_status() {
+    let root = scratch("scan");
+    let (mut p, _) = Plugin::start(&root, None);
+    p.send(r#"{"id":7,"tool":"pdk.scan","args":{"action":"remote_script","out_file":".schemify/scan/script.sh"}}"#);
+    let last = p.until_done(7).pop().unwrap();
+    assert!(
+        last.contains("\"status\":0") && last.contains(".schemify/scan/script.sh"),
+        "{last}"
+    );
+    assert!(
+        !std::fs::read_to_string(root.join(".schemify/scan/script.sh"))
+            .unwrap()
+            .is_empty()
+    );
+    // A path outside the project is refused before anything runs.
+    p.send(r#"{"id":8,"tool":"pdk.scan","args":{"action":"remote_script","out_file":"../x"}}"#);
+    assert!(
+        p.until_done(8)
+            .pop()
+            .unwrap()
+            .contains("must stay inside the project")
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
