@@ -6,6 +6,12 @@ All notable changes to interop are listed here. The format follows
 
 ## [Unreleased]
 
+## 0.3.0 - 2026-11-30
+
+- Fixed: the store's release loads again. Its manifest used a removed form; it now starts
+  `schemify-interop` through the app's shared container (the Zig SDK), and lists that permission.
+- Added: a logo, shown in the store.
+
 ### 2026-11-29
 
 - Every answer of `schemify-interop plugin` carries `"reads"`: the kit files the command opened

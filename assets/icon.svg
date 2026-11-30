@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<title>Interoperate</title>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0" stop-color="#1A2942"/><stop offset="1" stop-color="#0B1322"/></linearGradient>
+  <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="128" cy="117.76" r="158.72"><stop offset="0" stop-color="#4FA8FF" stop-opacity="0.26"/><stop offset="1" stop-color="#4FA8FF" stop-opacity="0"/></radialGradient>
+  <pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="8" cy="8" r="1.15" fill="#FFFFFF" fill-opacity="0.075"/></pattern>
+  <pattern id="hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="10" height="10" fill="#4FA8FF" fill-opacity="0.16"/><line x1="0" y1="0" x2="0" y2="10" stroke="#4FA8FF" stroke-width="3.2" stroke-opacity="0.75"/></pattern>
+</defs>
+<rect x="8" y="8" width="240" height="240" rx="52" fill="url(#bg)"/><rect x="8" y="8" width="240" height="240" rx="52" fill="url(#dots)"/><rect x="8" y="8" width="240" height="240" rx="52" fill="url(#glow)"/>
+<rect x="9.5" y="9.5" width="237" height="237" rx="50.5" fill="none" stroke="#4FA8FF" stroke-opacity="0.45" stroke-width="3"/>
+<rect x="48" y="56" width="84" height="104" rx="8" fill="#4FA8FF" fill-opacity="0.12" stroke="#4FA8FF" stroke-width="6"/><rect x="124" y="96" width="84" height="104" rx="8" fill="#FFB547" fill-opacity="0.16" stroke="#FFB547" stroke-width="6"/><path d="M66 84 H112 M66 104 H100" fill="none" stroke="#EAF1FA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="1" /><path d="M146 168 H190 M158 148 H190" fill="none" stroke="#EAF1FA" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="1" /><path d="M150 70 H190 V84 M180 74 L190 86 L200 74" fill="none" stroke="#FFB547" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="1" /><path d="M106 186 H66 V172 M56 182 L66 170 L76 182" fill="none" stroke="#4FA8FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="1" />
+</svg>
