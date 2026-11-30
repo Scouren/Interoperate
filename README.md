@@ -155,7 +155,7 @@ schemify.pack.add {
 The package at this repository's root (`schemify.project`, `tools.records`) is a *process plugin*:
 Schemify starts `schemify-interop plugin` (the program on `PATH`: `nix run`, or `cargo install`)
 and talks to it over stdio. It adds the agent tools `interop.*` and answers the PDK store's
-`pdk.*` steps. Without it installed the store says "install Interoperate to <action>". The grants
+`pdk.*` steps. Without it installed the store says "install Interoperate to do it". The grants
 of the manifest are what the child may see (`read:NAME` variables) and do (`run_process` is the
 person's consent to start a program).
 

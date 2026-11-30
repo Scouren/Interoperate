@@ -3,6 +3,8 @@ publisher scouren
 license MIT
 categories interop
 summary Moves designs between Schemify and Cadence Virtuoso or xschem, and runs the PDK store's ciel, import, export and remote-kit steps, with a report of everything that does not cross one to one.
+icon icon.png
+grant spawn:schemify-interop Runs the schemify-interop program you installed, which does every import, export and PDK step
 grant read_project Reads the cells and benches it exports to Virtuoso or xschem
 grant write_project Writes the cells, benches and reports an import or export makes
 grant network Runs ciel to list and download PDK versions, and ssh to a Virtuoso or PDK host you name
@@ -13,7 +15,6 @@ grant read:SSH_AUTH_SOCK Lets ssh use your agent when it reaches a host you name
 grant read:SSL_CERT_FILE Lets downloads verify certificates where your system keeps them
 grant read:SSL_CERT_DIR Lets downloads verify certificates where your system keeps them
 grant read:HTTPS_PROXY Lets downloads use your proxy
-grant read:HTTP_PROXY Lets downloads use your proxy
 grant read:VIRTUOSO Names the virtuoso program started on the Virtuoso host
 grant read:SFY_CADENCE_ENV Names the environment script the Virtuoso host sources
 grant read:CDS_LIC_FILE Names the Cadence license the Virtuoso host uses
