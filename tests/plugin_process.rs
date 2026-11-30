@@ -224,3 +224,49 @@ fn pdk_scan_writes_its_output_to_a_file_and_answers_with_the_status() {
     );
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// The package at the repository root (what the store installs): a canonical manifest that runs
+/// `schemify-interop plugin`, and tool rows that are exactly the tools the plugin declares.
+#[test]
+fn the_root_package_declares_the_tools_the_plugin_answers() {
+    let manifest = include_str!("../schemify.project");
+    let doc = schemify_format::parse(manifest.as_bytes()).expect("parses");
+    assert_eq!(schemify_format::write(&doc), manifest, "canonical");
+    let grants = manifest
+        .lines()
+        .filter(|l| l.starts_with("  grant "))
+        .count();
+    assert!(
+        grants <= 16,
+        "a store listing allows 16 grants, this asks {grants}"
+    );
+    for want in [
+        "  runtime process",
+        "  argv schemify-interop plugin",
+        "  prefix interop",
+        "  tools tools.records",
+    ] {
+        assert!(manifest.lines().any(|l| l == want), "{want}");
+    }
+    let rows: Vec<&str> = include_str!("../tools.records")
+        .lines()
+        .filter_map(|l| l.strip_prefix("tool "))
+        .collect();
+    let root = scratch("rows");
+    let (_p, hello) = Plugin::start(&root, None);
+    for t in &rows {
+        assert!(
+            hello.contains(&format!("\"{t}\"")),
+            "{t} is no tool of the plugin"
+        );
+    }
+    let declared = hello
+        .split("\"tools\":[")
+        .nth(1)
+        .unwrap()
+        .matches(',')
+        .count()
+        + 1;
+    assert_eq!(declared, rows.len(), "{hello}");
+    let _ = std::fs::remove_dir_all(&root);
+}

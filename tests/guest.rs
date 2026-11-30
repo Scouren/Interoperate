@@ -421,12 +421,12 @@ fn want_sfyx(files: &BTreeMap<String, Vec<u8>>) -> Vec<u8> {
         .clone()
 }
 
-/// The package manifest (`schemify.project`, read by `schemify pack`) is canonical, names the
+/// The wasm package manifest (`wasm/schemify.project`, read by `schemify pack`) is canonical, names the
 /// committed module, requests exactly the grants these tests run the guest with, and suggests
 /// the fuel ceiling (README: a real conversion needs it).
 #[test]
 fn package_manifest_requests_the_tested_grants() {
-    let text = include_str!("../schemify.project");
+    let text = include_str!("../wasm/schemify.project");
     let doc = schemify_format::parse(text.as_bytes()).expect("parses");
     assert_eq!(schemify_format::write(&doc), text, "canonical");
     let mut lines = text.lines().skip(2);
