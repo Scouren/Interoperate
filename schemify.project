@@ -25,3 +25,4 @@ plugin interop path tools.records
   argv schemify-interop plugin
   prefix interop
   tools tools.records
+  skill skill.md
