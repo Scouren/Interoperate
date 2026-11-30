@@ -150,7 +150,7 @@ fn convert(
         if !real.starts_with(root) {
             return Err(LoadError::Refused);
         }
-        let bytes = std::fs::read(&real).map_err(|_| LoadError::NotFound)?;
+        let bytes = crate::reads::read(&real).map_err(|_| LoadError::NotFound)?;
         Ok(spicerack::import::decode(&bytes))
     };
     let kit = Kit::load(entries, Form::Library, from, &mut load);

@@ -8,6 +8,10 @@ All notable changes to interop are listed here. The format follows
 
 ### 2026-11-29
 
+- Every answer of `schemify-interop plugin` carries `"reads"`: the kit files the command opened
+  (PDK models, technology, xschemrc and spiceinit files, Virtuoso dumps outside the project, an
+  installed kit's cells under `.schemify/pdks/`), recorded through the new `reads` module via
+  the `SFY_READS_FILE` variable. The project's own cells are not listed.
 - The repository root is a Schemify package for the store: `schemify.project` is a process
   plugin (`schemify-interop plugin`, grants, `run_process` consent) and `tools.records` its tool
   rows (the agent's `interop.*` tools and the capabilities the PDK store asks for). The wasm

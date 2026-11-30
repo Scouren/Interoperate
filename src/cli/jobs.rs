@@ -132,7 +132,7 @@ pub(super) fn drive(
         match job.step() {
             Step::Read(paths) => {
                 for p in paths {
-                    let bytes = std::fs::read(project.join(&p)).ok();
+                    let bytes = crate::reads::read(project.join(&p)).ok();
                     job.supply(&p, bytes);
                 }
             }

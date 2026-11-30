@@ -121,7 +121,7 @@ pub(super) fn xschem_import(args: &[String]) -> u8 {
     let search_dirs: Vec<PathBuf> = args
         .spiceinit
         .as_ref()
-        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|p| crate::reads::read_to_string(p).ok())
         .map(|t| spice::spiceinit_sourcepath(&t))
         .unwrap_or_default()
         .iter()
@@ -134,15 +134,15 @@ pub(super) fn xschem_import(args: &[String]) -> u8 {
         })
         .collect();
     let grid_pm = args.tech.as_ref().and_then(|t| {
-        let text = std::fs::read_to_string(t).ok()?;
+        let text = crate::reads::read_to_string(t).ok()?;
         if t.extension().is_some_and(|x| x == "lyt") {
             tech::read_lyt(&text).ok()?.default_grid_pm
         } else {
             // Magic splices `include`d files in; they sit beside the tech file.
             let dir = t.parent().unwrap_or(Path::new(""));
             let read = |n: &str| {
-                std::fs::read_to_string(dir.join(n))
-                    .or_else(|_| std::fs::read_to_string(dir.join(format!("{n}.tech"))))
+                crate::reads::read_to_string(dir.join(n))
+                    .or_else(|_| crate::reads::read_to_string(dir.join(format!("{n}.tech"))))
                     .ok()
             };
             let magic = tech::read_magic_with(&text, read);
@@ -155,7 +155,7 @@ pub(super) fn xschem_import(args: &[String]) -> u8 {
     let cdf = args
         .cdf
         .as_ref()
-        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|p| crate::reads::read_to_string(p).ok())
         .map(|t| crate::cdf::read(&t));
     let mut job = crate::job::Job::new(crate::job::Command::XschemImport(Box::new(
         crate::job::XschemImport {

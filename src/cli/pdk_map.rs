@@ -54,7 +54,7 @@ pub(super) fn pdk_map(args: &[String]) -> u8 {
         return 2;
     }
     let (dump, text) = match (opt.get("--dump"), opt.get("--host")) {
-        (Some(d), None) if vlibs.is_empty() => match std::fs::read_to_string(d) {
+        (Some(d), None) if vlibs.is_empty() => match crate::reads::read_to_string(d) {
             Ok(t) => (d.to_string(), t),
             Err(e) => return io_err(Path::new(d), e),
         },
@@ -86,7 +86,7 @@ pub(super) fn pdk_map(args: &[String]) -> u8 {
         .filter(|p| p.extension().is_some_and(|x| x == "shprim"))
     {
         let name = p.file_stem().unwrap_or_default().to_string_lossy();
-        let bytes = match std::fs::read(p) {
+        let bytes = match crate::reads::read(p) {
             Ok(b) => b,
             Err(e) => return io_err(p, e),
         };
