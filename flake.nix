@@ -66,7 +66,18 @@
           cargoLock = {
             lockFile = ./Cargo.lock;
             # The Schemify crates are git dependencies pinned to one rev in Cargo.toml.
-            allowBuiltinFetchGit = true;
+            # By hash, so a commit no branch holds any more (SpiceRack's history was rewritten)
+            # still fetches. One hash per repository and revision.
+            outputHashes =
+              let
+                schemify = "sha256-ohpt9Ou34di7CWP46W/40e1Xd/G91u1EPalPXuyQWZ4=";
+              in
+              {
+                "schemify-abi-1.0.1" = schemify;
+                "schemify-format-1.0.1" = schemify;
+                "schemify-plugin-1.0.1" = schemify;
+                "spicerack-0.2.0" = "sha256-W/uzbu0WMfuA8aqiBRnqBZ6U3LEc96qj/OHQwNVFniw=";
+              };
           };
           cargoBuildFlags = [
             "--features"
