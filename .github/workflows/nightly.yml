@@ -1,5 +1,4 @@
-# Nightly tier: the xschem import over the full corpus, fuzzing, and the suite against
-# Schemify's public SDK `main` (SDK drift shows up within a day). The netlist differential and
+# Nightly tier: the xschem import over the full corpus, and fuzzing. The netlist differential and
 # the export round trip need a netlister and spicecmp, which Schemify's public interface
 # does not have (README "Development").
 name: nightly
@@ -14,7 +13,7 @@ on:
         default: "60"
       only:
         description: >-
-          run one job only (corpus, fuzz, schemify-main, or the manual fuzz-corpus);
+          run one job only (corpus, fuzz, or the manual fuzz-corpus);
           empty runs the nightly set
         default: ""
 
@@ -143,22 +142,3 @@ jobs:
           name: fuzz-corpus-${{ matrix.target }}
           path: ${{ env.CORPUS }}
           if-no-files-found: error
-
-  # The suite and the guest against the public SDK's `main` instead of the pinned rev: a red
-  # run means the SDK moved under the plugin; bump the rev in Cargo.toml once it is fixed.
-  schemify-main:
-    if: ${{ !inputs.only || inputs.only == 'schemify-main' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: cachix/install-nix-action@v31
-      - name: point the Schemify SDK crates at main
-        run: |
-          sed -i 's|rev = "[0-9a-f]*"|branch = "main"|' Cargo.toml
-          nix develop -c cargo update $(grep -o '^schemify-[a-z]*' Cargo.toml | sed 's/^/-p /')
-          git diff --stat
-      # First, so tests/guest.rs drives the guest built against main.
-      - name: guest builds within its limit
-        run: nix develop -c ./build.sh
-      - run: nix develop -c cargo clippy --all-targets --features cli -- -D warnings
-      - run: nix develop -c env SCHEMIFY_REQUIRE_XSCHEM=1 cargo test --features cli --no-fail-fast

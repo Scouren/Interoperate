@@ -1,7 +1,7 @@
 # interop: Schemify ⇄ Cadence Virtuoso and xschem
 
 Use Schemify as your schematic editor while your team stays in Cadence Virtuoso, and move
-designs to and from xschem. `interop` is a [Schemify](https://github.com/Scouren/Schemify-Plugins)
+designs to and from xschem. `interop` is a [Schemify](https://github.com/Scouren/Schemify)
 plugin (`interop.wasm`, loaded by the editor) and a command-line tool, `schemify-interop`,
 that runs the same conversions without the editor.
 
@@ -129,7 +129,7 @@ write) under the directory environment variable `<NAME>` names, as `${NAME}/…`
 Interop ships inside Schemify, off until your config names it: that spec (the repository,
 no pin) loads the built-in copy, with no clone. `rev = "<commit>"` makes it a git package at
 that commit of this repository instead, and `version = "v0.1.0"` at that release tag
-([config.md](https://github.com/Scouren/Schemify-Plugins/blob/main/docs/spec/config.md)).
+([config.md](https://github.com/Scouren/Schemify/blob/main/docs/spec/config.md)).
 
 Interop is not in the Schemify store index yet; `listing` in this repository is its store
 entry, and `schemify plugin check .` passes on it.
@@ -164,7 +164,7 @@ copy `interop.wasm` and `wasm/schemify.project` into `plugins/interop/` and use
 `{ path = "plugins/interop", name = "interop", grant = { … }, fuel = 100000000000 }`. Each
 person who opens the project trusts it once before its plugins load.
 
-`fuel` is the per-event instruction budget ([plugin-abi §2](https://github.com/Scouren/Schemify-Plugins/blob/main/docs/spec/plugin-abi.md)). The default, 10^8, is too small for
+`fuel` is the per-event instruction budget ([plugin-abi §2](https://github.com/Scouren/Schemify/blob/main/docs/spec/plugin-abi.md)). The default, 10^8, is too small for
 a conversion of a real design (a Virtuoso export of a small project with a PDK needed about
 10^11), so give the ceiling, 10^11: with more fuel than the default the plugin runs on a worker
 thread and the editor does not freeze while it converts. A conversion that runs out says so in
@@ -716,8 +716,8 @@ optional `cadence-records` feature, CI, and the rules for parallel lanes.
 
 The normative spec is `docs/spec/interop.md` in Schemify's repository (xschem import:
 `import.md`), and the `§` numbers in this README are that spec's. It is not in the public
-SDK yet; the plugin interface is ([plugin-abi.md](https://github.com/Scouren/Schemify-Plugins/blob/main/docs/spec/plugin-abi.md),
-[config.md](https://github.com/Scouren/Schemify-Plugins/blob/main/docs/spec/config.md)).
+SDK yet; the plugin interface is ([plugin-abi.md](https://github.com/Scouren/Schemify/blob/main/docs/spec/plugin-abi.md),
+[config.md](https://github.com/Scouren/Schemify/blob/main/docs/spec/config.md)).
 
 ## Support
 
