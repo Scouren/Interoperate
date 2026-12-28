@@ -8,10 +8,11 @@ All notable changes to interop are listed here. The format follows
 
 - Fixed: a Virtuoso import took what ADE answers for form fields nobody set (`maxiters` 150,
   `annotate` status, ...) for settings, so every tran, dc, ac and noise analysis came back as
-  Spectre code and no longer ran in a SPICE simulator (0.2.0's hand-written `forms.tsv` lacked
-  the rows). The mock Virtuoso now answers those fields as the real one does.
+  Spectre code and no longer ran in a SPICE simulator (`forms.tsv` lacked the rows). The mock Virtuoso now answers those fields as the real one does.
 - `xschem-import`: of a `--root` directory, the cells the converted files use are converted too.
   Before they were missing symbols, and a design had to be imported with the whole PDK.
+- Removed: the wasm guest (`interop.wasm`, `build.sh`, `wasm/schemify.project`). Schemify runs
+  `schemify-interop plugin`. The program is now built for speed, not for a small module.
 
 ## 0.3.0 - 2026-11-30
 

@@ -1,6 +1,6 @@
 [package]
 name = "interop"
-description = "Interop plugin (D24 as amended 2026-10-12): xschem import today; Virtuoso import/export and xschem export to come. Never linked into the core."
+description = "Schemify interop: designs and PDKs to and from xschem and Cadence Virtuoso"
 version = "0.1.0"
 edition = "2024"
 license = "MIT"
@@ -8,14 +8,9 @@ rust-version = "1.95"
 publish = false
 repository = "https://github.com/Scouren/Interoperate"
 
-# cdylib: the wasm32 guest. rlib: the same importer as a plain library, for the native CLI
-# (`schemify-interop`) and the oracle tests (tests/).
-[lib]
-crate-type = ["cdylib", "rlib"]
-
 [features]
-# The native command line (`src/cli/`, `schemify-interop`): file system access, so never
-# part of the wasm guest. SpiceRack reads the PDK model files `pdk-scan` serves.
+# The native command line (`src/cli/`, `schemify-interop`). SpiceRack reads the PDK model files
+# `pdk-scan` serves; the fuzzers build without it.
 cli = ["dep:spicerack"]
 # Schemify's `cadence-records` format additions (bench `test` and `param` records): a multi-test
 # Maestro view and device parameters import and export as records. Needs a `schemify-format`
@@ -28,7 +23,7 @@ path = "src/bin/schemify-interop.rs"
 required-features = ["cli"]
 
 [dependencies]
-# Schemify's public SDK only: the file format and the plugin ABI (its guest SDK).
+# Schemify's public SDK only: the file format, and how the ABI writes a number and a string.
 schemify-abi.workspace = true
 schemify-format.workspace = true
 # Bit-identical transcendentals on every target for `expr` (D32).
@@ -38,8 +33,6 @@ libm = "0.2"
 spicerack = { git = "https://github.com/Scouren/SPRack", rev = "f7fbf3b26806b0e0493412fcee40862a49ccf047", default-features = false, optional = true }
 
 [dev-dependencies]
-# The built guest through the real host (tests/guest.rs).
-schemify-plugin.workspace = true
 # `std` only: no fork/timeout runners (rusty-fork, tempfile) or bit-set strategies used.
 proptest = { version = "1", default-features = false, features = ["std"] }
 
@@ -49,21 +42,15 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 resolver = "3"
 exclude = ["fuzz"]
 
-# The SDK in Schemify (https://github.com/Scouren/Schemify), pinned to its tag sdk-1.0.1.
-# Newer SDKs have no `schemify-plugin` (the host the tests run the guest in); bump the rev in
-# every entry together. Netlisting, checking and running are the installed `schemify`
+# The SDK in Schemify (https://github.com/Scouren/Schemify), pinned to its tag sdk-1.0.1; bump
+# the rev in both entries together. Netlisting, checking and running are the installed `schemify`
 # command line's (tests and `maestro-results` call it), never a build dependency.
 [workspace.dependencies]
-schemify-abi = { git = "https://github.com/Scouren/Schemify", rev = "39da966d2ae77d7dbb0325d32c0b80d136f0262e", features = ["guest"] }
+schemify-abi = { git = "https://github.com/Scouren/Schemify", rev = "39da966d2ae77d7dbb0325d32c0b80d136f0262e" }
 schemify-format = { git = "https://github.com/Scouren/Schemify", rev = "39da966d2ae77d7dbb0325d32c0b80d136f0262e" }
-schemify-plugin = { git = "https://github.com/Scouren/Schemify", rev = "39da966d2ae77d7dbb0325d32c0b80d136f0262e" }
 
-# Small module: size over speed, no unwinding (a panic is a trap the host reports).
 [profile.release]
-opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
-debug = false
-

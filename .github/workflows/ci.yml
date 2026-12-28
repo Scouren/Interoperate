@@ -55,8 +55,7 @@ jobs:
           path: determinism-out
           if-no-files-found: error
 
-  # The CLI builds for WASI too (the guest glue is wasm32-unknown-unknown only), so the
-  # import joins the comparison under wasmtime.
+  # The CLI builds for WASI too, so the import joins the comparison under wasmtime.
   wasi:
     runs-on: ubuntu-latest
     steps:
@@ -101,35 +100,16 @@ jobs:
             echo "::error::missing platform outputs"; status=1; }
           exit $status
 
-  # The guest (Nix: the flake.lock rustc and wasm-ld). build.sh is byte-reproducible and fails
-  # at the 1500 KB limit; the last step fails when the committed interop.wasm differs from the
-  # rebuild: commit the `interop-wasm` artifact of the run.
-  guest:
+  # The xschem export netlisted by a real xschem (the Nix shell has it: a missing one fails).
+  xschem:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: cachix/install-nix-action@v31
       - uses: Swatinem/rust-cache@v2
-      - run: nix develop -c ./build.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: interop-wasm
-          path: interop.wasm
-          if-no-files-found: error
-      # The guest through Schemify's real host (byte-identical to the native job), and the
-      # xschem export netlisted by a real xschem (the Nix shell has it: a missing one fails).
-      - name: guest and real-xschem export
-        run: >-
+      - run: >-
           nix develop -c env SCHEMIFY_REQUIRE_XSCHEM=1 cargo test --features cli
-          --test guest --test xschem_export --no-fail-fast
-      - name: committed module equals the rebuild (reproducible guest)
-        if: ${{ !cancelled() }}
-        run: |
-          changed="$(git status --porcelain -- '*.wasm')"
-          [ -z "$changed" ] && exit 0
-          echo "$changed"
-          echo "::error::the committed interop.wasm differs from build.sh output: commit the interop-wasm artifact of this run"
-          exit 1
+          --test xschem_export --no-fail-fast
 
   flake:
     runs-on: ubuntu-latest

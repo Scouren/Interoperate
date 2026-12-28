@@ -7,7 +7,6 @@ before the pull request. A change is ready when CI is:
 cargo fmt --check
 cargo clippy --all-targets --features cli -- -D warnings
 cargo test --features cli --no-fail-fast
-nix develop -c ./build.sh      # the committed interop.wasm must equal what this writes
 ```
 
 Never put a commercial PDK's data in an issue, a test, a fixture or a commit: no cell, library
@@ -24,14 +23,14 @@ local-only for that reason.
 | `src/virtuoso/` | `write/` (export), `read/` (import), `kinds` (the record kinds), `ael` (values), `devices` (analogLib table), `ade/` (maestro) |
 | `src/merge.rs`, `src/remap.rs`, `src/map.rs` | keeping Schemify-only data, re-mastering, `interop.map` |
 | `src/xschem_out.rs`, `src/translate.rs` … | xschem export and import |
-| `src/job.rs` | one conversion as pure steps, driven by `src/plugin.rs` (editor) and `src/cli/` (one module per subcommand) |
+| `src/job.rs` | one conversion as pure steps, driven by `src/cli/` (one module per subcommand; `plugin` is Schemify's child protocol) |
 | `skill/*.il` | the parts of `schemify.il` |
 | `tests/` | `skill/` (the SKILL interpreter and `mockdb/`, the mock Virtuoso), `virtuoso_rust`, `virtuoso_skill`, `skill_lint`, `virtuoso_e2e`, `ade`, `exercise1` (a course's benches: maestro + OCEAN goldens), `xschem_export`, and the xschem import suites |
 
 ## Development
 
 `nix develop` has the pinned Rust 1.95.0 (rust-overlay, with rust-lld), xschem, ngspice and wasmtime. Interop builds on
-Schemify's public SDK only: `schemify-format`, `schemify-abi` and (tests) `schemify-plugin`
+Schemify's public SDK only: `schemify-format` and `schemify-abi`,
 from [Scouren/Schemify](https://github.com/Scouren/Schemify), pinned to one commit in
 `Cargo.toml`. Nothing else of Schemify's is linked, and the plugin never runs Schemify's
 netlister or simulator. Tests read copies of the core fixtures in `tests/fixtures/schemify/`.
@@ -52,15 +51,14 @@ netlister or simulator. Tests read copies of the core fixtures in `tests/fixture
 | Command | Does |
 |---|---|
 | `cargo test --features cli` | every native test; the corpus ones skip without `SCHEMIFY_CORPUS` |
-| `./build.sh` | rebuilds `interop.wasm` (reproducible; commit it with the change) |
-| `SCHEMIFY_REQUIRE_XSCHEM=1 cargo test --features cli --test guest --test xschem_export` | the built guest through Schemify's host, the export netlisted by real xschem |
+| `SCHEMIFY_REQUIRE_XSCHEM=1 cargo test --features cli --test xschem_export` | the export netlisted by real xschem |
 | `corpus/fetch.sh && corpus/golden.sh && NETLIST=none corpus/import_all.sh DIR` | every corpus bench imported and checked (nightly) |
 | `SPICECMP=<spicecmp> corpus/roundtrip.sh DIR` | the corpus through xschem → Schemify → xschem, re-netlisted by real xschem and compared with the goldens (needs a spicecmp build: not in Schemify's public SDK) |
 | `determinism/run.sh <schemify-interop command> <out>` | the import every platform must write byte for byte |
 | `cd fuzz && cargo +nightly fuzz run xschem_read` | the fuzzers (`fuzz/seeds.sh` seeds them) |
 
 CI (`.github/workflows/`): `ci.yml` runs the suite on Linux, macOS and Windows, compares the
-import across them and WASI, rebuilds the guest and fails when the committed module differs;
+import across them and WASI, and netlists the xschem export with real xschem;
 `nightly.yml` imports the whole corpus, runs the fuzzers, and the suite against the public SDK's `main`;
 `release.yml` builds the CLI for every platform into a draft release on a `v*` tag.
 
@@ -96,12 +94,11 @@ its `call` (`tests/skill/mockdb/`); the SKILL parts are already in `src/skill.rs
 
 Rules for every lane:
 
-- In a lane, never commit `interop.wasm` or `Cargo.lock`: the integration rebuilds both (on
-  `main` they are committed with the change, as above). A lane's `Cargo.lock` holds the
+- In a lane, never commit `Cargo.lock`: the integration rebuilds it. A lane's `Cargo.lock` holds the
   local path sources of its `.cargo/config.toml` patches, so stage
   files by name (`git add <paths>`, never `git commit -a` or `git add -A`) and, before each
   commit, check that `git diff --cached --name-only` lists none of `Cargo.lock`,
-  `interop.wasm`, `.cargo/` and `tests/fixtures/cadence/`.
+  `.cargo/` and `tests/fixtures/cadence/`.
 - The spec text (`docs/spec/interop.md`, in the Schemify repository) and the README's "What does
   not cross" are edited only at integration.
 - Build with a `CARGO_TARGET_DIR` of the lane's own.
@@ -110,5 +107,5 @@ Rules for every lane:
   and returns when it gets `None`, so it skips where they are absent.
 
 To move to a newer Schemify SDK: set every `rev` in `Cargo.toml` to the new commit,
-`cargo update -p schemify-abi -p schemify-format -p schemify-plugin`, `./build.sh`, test, and
-commit `Cargo.toml`, `Cargo.lock` and `interop.wasm` together.
+`cargo update -p schemify-abi -p schemify-format`, test, and commit `Cargo.toml` and
+`Cargo.lock` together.

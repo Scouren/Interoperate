@@ -3,8 +3,8 @@
 //! (`schemify_format::Document`, owned), plus typed views ([`Geom`], [`SymPins`]) built on
 //! demand for the transforms that compute with geometry.
 //!
-//! Loading is pure over a map of project files: the guest, which can read files but not list
-//! directories, calls [`load`] repeatedly, reading whatever [`LoadError::Missing`] names
+//! Loading is pure over a map of project files: the driver calls [`load`]
+//! repeatedly, reading whatever [`LoadError::Missing`] names
 //! until the closure is complete.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -281,8 +281,8 @@ pub fn load(files: &Files, absent: &BTreeSet<String>, tops: &[&str]) -> Result<D
 }
 
 /// [`load`] over a closed file set: every path `files` lacks is absent. The in-memory
-/// callers (an import's re-mastering pass, tests) need no read rounds; the guest and the CLI
-/// still go through [`load`] round by round.
+/// callers (an import's re-mastering pass, tests) need no read rounds; the CLI goes
+/// through [`load`] round by round.
 ///
 /// # Errors
 ///
@@ -737,7 +737,7 @@ mod tests {
         );
     }
 
-    /// `load_closed` over a closed file set equals the round-by-round load the guest does
+    /// `load_closed` over a closed file set equals the round-by-round load a driver does
     /// (the test above); a missing cell is an error naming the reference, never a loop.
     #[test]
     fn closed_loads_equal_round_loads_and_name_what_is_missing() {

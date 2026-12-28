@@ -1,9 +1,9 @@
 # interop: Schemify ⇄ Cadence Virtuoso and xschem
 
 Use Schemify as your schematic editor while your team stays in Cadence Virtuoso, and move
-designs to and from xschem. `interop` is a [Schemify](https://github.com/Scouren/Schemify)
-plugin (`interop.wasm`, loaded by the editor) and a command-line tool, `schemify-interop`,
-that runs the same conversions without the editor.
+designs to and from xschem. `schemify-interop` ships with
+[Schemify](https://github.com/Scouren/Schemify), whose agent and PDK store run it, and works
+alone as a command-line tool.
 
 - **One command each way.** `virtuoso-pull` and `virtuoso-push` move a library between a
   Virtuoso host and a Schemify project over one ssh connection, with nothing installed on the
@@ -23,7 +23,7 @@ that runs the same conversions without the editor.
 |---|---|
 | Virtuoso → Schemify | cells (symbol, schematic, CDF parameters, Verilog-A/Verilog views), PDK libraries (symbols, CDF, simInfo → netlist templates), maestro setups (variables, analyses, corners, outputs, specs) |
 | Schemify → Virtuoso | the same, plus gm/Id sizing intent that is solved on the target PDK (PDK-agnostic flow) |
-| xschem → Schemify | designs and PDK device libraries (`interop.xschem_import`, `schemify-interop xschem-import`) |
+| xschem → Schemify | designs and PDK device libraries (`schemify-interop xschem-import`) |
 | Schemify → xschem | `.sch`/`.sym`, core devices onto xschem's `devices/` symbols |
 
 ## Contents
@@ -94,7 +94,6 @@ It writes `imported/<lib>/<cell>.<ext>`, a `schemify.project` and `import-report
 
 | For | You need |
 |---|---|
-| The plugin | Schemify. Interop ships inside it; see [Install](#install) for the grants and fuel. |
 | The command line | Rust 1.95 or newer (`cargo install`), or Nix (`nix run`). CI runs the suite on Linux, macOS and Windows. |
 | `virtuoso-pull`, `virtuoso-push`, `pdk-map --host` | `ssh` to a host where `virtuoso` starts in batch with a license. Nothing is installed there. |
 | `pdk-models --host`, `pdk-remote-models` | `schemify-interop` on the kit's host, on the login `PATH` or in `~/.local/bin` |
@@ -107,72 +106,11 @@ functions the release lacks.
 
 ## Install
 
-### The plugin
+### With Schemify
 
-For yourself, in every project: add it to your Schemify config (`init.lua`) and run
-`schemify pack sync`:
-
-```lua
-schemify.pack.add {
-  { src = "https://github.com/Scouren/Interoperate", name = "interop",
-    grant = { "read_project", "write_project",
-              "read:ANALOG_ROOT", "read:XSCHEM_LIBRARY", "read:PDK_ROOT" },
-    fuel = 100000000000 },
-}
-```
-
-The `read:<NAME>` grants are for the xschem import only: each lets the plugin read (never
-write) under the directory environment variable `<NAME>` names, as `${NAME}/…` paths
-([xschem](#xschem) below). Leave out the ones you do not use; the other commands need only
-`read_project` and `write_project`.
-
-Interop ships inside Schemify, off until your config names it: that spec (the repository,
-no pin) loads the built-in copy, with no clone. `rev = "<commit>"` makes it a git package at
-that commit of this repository instead, and `version = "v0.1.0"` at that release tag
-([config.md](https://github.com/Scouren/Schemify/blob/main/docs/spec/config.md)).
-
-Interop is not in the Schemify store index yet; `listing` in this repository is its store
-entry, and `schemify plugin check .` passes on it.
-
-For one project (so everyone who opens it gets the plugin): name an init file in the project
-manifest's header and add the plugin there. A project manifest's own `plugin` records are not
-loaded.
-
-```
-schemify 1 project
-  init project.lua
-```
-
-```lua
--- project.lua (or the store's Install button: Schemify asks for the grants below)
-schemify.pack.add {
-  { src = "https://github.com/Scouren/Interoperate", name = "interop",
-    grant = { "run_process", "read_project", "write_project", "network",
-              "spawn:ciel", "spawn:ssh", "read:HOME", "read:SSH_AUTH_SOCK" } },
-}
-```
-
-The package at this repository's root (`schemify.project`, `tools.records`) is a *process plugin*:
-Schemify starts `schemify-interop plugin` (the program on `PATH`: `nix run`, or `cargo install`)
-and talks to it over stdio. It adds the agent tools `interop.*` and answers the PDK store's
-`pdk.*` steps. Without it installed the store says "install Interoperate to do it". The grants
-of the manifest are what the child may see (`read:NAME` variables) and do (`run_process` is the
-person's consent to start a program).
-
-The older wasm guest is still built (`./build.sh`; manifest `wasm/schemify.project`). To pin it:
-copy `interop.wasm` and `wasm/schemify.project` into `plugins/interop/` and use
-`{ path = "plugins/interop", name = "interop", grant = { … }, fuel = 100000000000 }`. Each
-person who opens the project trusts it once before its plugins load.
-
-`fuel` is the per-event instruction budget ([plugin-abi §2](https://github.com/Scouren/Schemify/blob/main/docs/spec/plugin-abi.md)). The default, 10^8, is too small for
-a conversion of a real design (a Virtuoso export of a small project with a PDK needed about
-10^11), so give the ceiling, 10^11: with more fuel than the default the plugin runs on a worker
-thread and the editor does not freeze while it converts. A conversion that runs out says so in
-the status line (`interop: command interop.virtuoso_export: out of fuel (budget N), …`).
-
-In the editor the File menu gains **Export to Virtuoso (.sfyx)…**, **Import from Virtuoso
-(.sfyx)…**, **Export to xschem…**, **Import from xschem…** and **Write Virtuoso SKILL bridge
-(schemify.il)**.
+It is there: Schemify's agent has the tools `interop.*`, and the PDK store's downloads and
+exports run through it. This repository's `schemify.project` and `tools.records` describe them:
+Schemify starts `schemify-interop plugin` and talks to it over stdio.
 
 ### The command line
 
@@ -446,34 +384,17 @@ fingerprint of the import); one edited in Schemify is written as its own cell, w
 row. The test suite netlists the export
 with a real xschem and compares it with Schemify's netlist.
 
-The import runs in the editor (File ▸ **Import from xschem…**) or headless:
+Every `.sym` and `.sch` under each `<lib-dir>` is converted; of a `--root` (xschem's own
+libraries, a PDK's) only the symbols those use, with their schematics:
 
+```sh
+schemify-interop xschem-import my_design --root /usr/share/xschem/xschem_library \
+    --root $PDK_ROOT/sky130A/libs.tech/xschem \
+    --xschemrc $PDK_ROOT/sky130A/libs.tech/xschem/xschemrc -o imported
 ```
-interop.xschem_import <lib-dir>... [--root <dir>]... [--xschemrc <file>]... [--models <file>[:<section>]]... --out <out-dir>
 
-schemify cmd . interop.xschem_import '${XSCHEM_LIBRARY}/devices' '${ANALOG_ROOT}/design' \
-    --root '${XSCHEM_LIBRARY}' \
-    --xschemrc '${PDK_ROOT}/sky130A/libs.tech/xschem/xschemrc' --out imported
-```
-
-It is `schemify-interop xschem-import` (same job, same bytes out) without the command line's
-host-only inputs (`--spiceinit --tech --cdf --no-core`) and its output check. Every `.sym` and
-`.sch` under each `<lib-dir>` is converted; of a `--root` (xschem's own libraries, a PDK's)
-only the symbols those use, with their schematics. Paths are project-relative, or `${NAME}/…`
-under a directory the plugin has the grant `read:<NAME>` for:
-
-| Grant | Reads |
-|---|---|
-| `read_project` | project-relative paths |
-| `read:ANALOG_ROOT` | `${ANALOG_ROOT}/…`: your design trees |
-| `read:XSCHEM_LIBRARY` | `${XSCHEM_LIBRARY}/…`: xschem's own libraries (`devices/`) |
-| `read:PDK_ROOT` | `${PDK_ROOT}/…`: a PDK's xschem library, `xschemrc` and model cards |
-| `write_project` | the output directory, inside the project |
-
-Any other variable works the same once granted. A path outside the project and every granted
-root (an absolute path, `..`, or `${NAME}` without its grant) is refused by Schemify before
-anything is read, and the plugin logs `interop: <path>: refused: outside the project and every granted read:<NAME> root`. Outputs land in `<out-dir>/<lib>/<cell>.<ext>`, with
-`schemify.project` and `import-report.{md,txt}`.
+Outputs land in `<out-dir>/<lib>/<cell>.<ext>`, with `schemify.project` and
+`import-report.{md,txt}`.
 
 ## PDKs that stay on their host
 
@@ -704,10 +625,9 @@ No Cadence tool runs here, so:
 ```sh
 nix develop                    # the pinned Rust 1.95.0, xschem, ngspice and wasmtime
 cargo test --features cli      # every native test
-./build.sh                     # rebuilds interop.wasm (reproducible; commit it with the change)
 ```
 
-`SCHEMIFY_REQUIRE_XSCHEM=1 cargo test --features cli --test guest --test xschem_export` fails
+`SCHEMIFY_REQUIRE_XSCHEM=1 cargo test --features cli --test xschem_export` fails
 instead of skipping when xschem is missing (the dev shell has it). Changes are listed in
 [CHANGELOG.md](CHANGELOG.md).
 

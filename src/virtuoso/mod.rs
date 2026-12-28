@@ -89,7 +89,7 @@ pub struct Import {
 }
 
 /// The project files an import of `sfyx` reads to merge (§7.3): the manifest and every
-/// target cell file's candidate paths. The guest reads these (a failed read means absent)
+/// target cell file's candidate paths. The driver reads these (a failed read means absent)
 /// before calling [`import`].
 ///
 /// # Errors

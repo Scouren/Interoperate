@@ -1,5 +1,5 @@
 # Release tier: on a `v*` tag, build the native CLI `schemify-interop` for Linux, macOS (Apple
-# silicon and Intel), Windows and WASI, plus the guest module, and attach them to a *draft*
+# silicon and Intel), Windows and WASI and attach them to a *draft*
 # GitHub release: a maintainer checks it, then publishes. A push to `ci/release*` runs the same
 # builds as a dry run and publishes nothing.
 name: release
@@ -103,18 +103,8 @@ jobs:
           name: release-linux-x86_64
           path: schemify-interop-*-linux-x86_64.tar.gz
 
-  # The committed guest, as built by build.sh (CI's `guest` job proves it equals the rebuild).
-  guest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/upload-artifact@v4
-        with:
-          name: release-guest
-          path: interop.wasm
-
   publish:
-    needs: [native, linux, guest]
+    needs: [native, linux]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:

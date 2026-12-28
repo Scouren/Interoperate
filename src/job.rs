@@ -1,6 +1,5 @@
-//! One conversion as a pure state machine (spec `interop.md` §1): the command line answers
-//! its reads from the file system, the wasm guest through the host's inverted I/O, and both
-//! get identical results because neither holds any logic of its own.
+//! One conversion as a pure state machine (spec `interop.md` §1): the driver answers its reads
+//! (the command line from the file system, a test from a table), and it holds no other input.
 //!
 //! ```text
 //! Job::new(command) → loop { step() → Read(paths) | List(dirs) → supply(path, bytes|None)…
@@ -56,7 +55,7 @@ pub enum Command {
 }
 
 /// The inputs of an xschem import. Paths are as the driver reads them: absolute on the
-/// command line, project-relative or `${NAME}/…` in the guest.
+/// command line.
 #[derive(Clone, Debug)]
 pub struct XschemImport {
     /// The xschem library search path in order: (directory, convert every `.sym`/`.sch`
@@ -358,8 +357,7 @@ impl Job {
     /// Lists the search path, reads the converted directories' `.sym`/`.sch`/`.cir` files and
     /// what those use of the other ones (one round per level of the hierarchy), the
     /// `xschemrc`s and the model cards with their includes (one round per include level),
-    /// then translates. The import oracle ([`crate::check_output`]) is the command line's:
-    /// the guest leaves it out of the module (160 KB).
+    /// then translates. The import oracle ([`crate::check_output`]) is the command line's.
     fn xschem_import(&mut self, x: &XschemImport) -> Step {
         let need: Vec<String> = x
             .dirs

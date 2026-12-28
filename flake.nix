@@ -1,9 +1,8 @@
 {
-  description = "Schemify interop plugin: xschem and Virtuoso import/export, as a wasm guest and the native CLI schemify-interop";
+  description = "Schemify interop plugin: xschem and Virtuoso import/export, the program schemify-interop";
 
   inputs = {
-    # Locked to the nixpkgs and rust-overlay revisions Schemify's flake.lock pins: Rust 1.95.0
-    # with rust-lld builds the guest byte for byte (build.sh).
+    # Locked to the nixpkgs and rust-overlay revisions Schemify's flake.lock pins.
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     rust-overlay = {
       url = "github:oxalica/rust-overlay";
@@ -36,7 +35,7 @@
           )
         );
 
-      # Rust 1.95.0 (the rust-version) with the guest and WASI targets and rust-lld.
+      # Rust 1.95.0 (the rust-version) with the WASI target.
       toolchain =
         pkgs:
         pkgs.rust-bin.stable."1.95.0".default.override {
@@ -45,7 +44,6 @@
             "rust-analyzer"
           ];
           targets = [
-            "wasm32-unknown-unknown"
             "wasm32-wasip1"
           ];
         };
@@ -75,7 +73,6 @@
               {
                 "schemify-abi-1.0.1" = schemify;
                 "schemify-format-1.0.1" = schemify;
-                "schemify-plugin-1.0.1" = schemify;
                 "spicerack-0.2.0" = "sha256-W/uzbu0WMfuA8aqiBRnqBZ6U3LEc96qj/OHQwNVFniw=";
               };
           };

@@ -28,7 +28,7 @@ pub fn schemify_il() -> String {
     );
     for (name, text) in PARTS {
         // An empty lane part ships nothing, so adding one changes no byte of schemify.il
-        // (nor of the guest that embeds it) until its lane writes code there.
+        // until its lane writes code there.
         if text
             .lines()
             .all(|l| l.trim().is_empty() || l.trim_start().starts_with(';'))

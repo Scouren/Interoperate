@@ -15,8 +15,7 @@
 //! ngspice `.spiceinit`: its `sourcepath` (`$VAR`s from the environment) is where model
 //! includes are looked up. A Magic `--tech` file's `include`s are read beside it. Writes the outputs
 //! (`<lib>/<cell>.<ext>`, `schemify.project`, `import-report.{md,txt}`) and prints a
-//! summary. The reading and translating is `job::XschemImport`, the job the guest's
-//! `interop.xschem_import` runs; the side inputs and the check are this command's. Exit
+//! summary. The reading and translating is `job::XschemImport`. Exit
 //! status: 0 ok, 1 an input could not be read or an output failed its check, 2 usage or I/O
 //! error.
 
@@ -102,9 +101,8 @@ fn expand_env(text: &str) -> Option<String> {
     Some(out)
 }
 
-/// `xschem-import` (module docs): `args` are the subcommand's arguments. The host-only side
-/// inputs (`--spiceinit --tech --cdf`) are read here; everything else is the job the guest's
-/// `interop.xschem_import` runs (`job::XschemImport`).
+/// `xschem-import` (module docs): `args` are the subcommand's arguments. The side inputs
+/// (`--spiceinit --tech --cdf`) are read here, everything else by the job.
 pub(super) fn xschem_import(args: &[String]) -> u8 {
     let Some(args) = parse_args(args) else {
         return usage();
