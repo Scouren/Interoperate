@@ -458,8 +458,8 @@ schemify cmd . interop.xschem_import '${XSCHEM_LIBRARY}/devices' '${ANALOG_ROOT}
 
 It is `schemify-interop xschem-import` (same job, same bytes out) without the command line's
 host-only inputs (`--spiceinit --tech --cdf --no-core`) and its output check. Every `.sym` and
-`.sch` under each `<lib-dir>` is converted; a `--root` only joins the search path, so the
-symbols it holds must also be under a `<lib-dir>`. Paths are project-relative, or `${NAME}/…`
+`.sch` under each `<lib-dir>` is converted; of a `--root` (xschem's own libraries, a PDK's)
+only the symbols those use, with their schematics. Paths are project-relative, or `${NAME}/…`
 under a directory the plugin has the grant `read:<NAME>` for:
 
 | Grant | Reads |

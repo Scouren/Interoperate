@@ -10,9 +10,8 @@
 //!
 //! Each `<lib-dir>` is one element of the xschem library search path, in the order
 //! given, and every `.sym`/`.sch` under it is converted. `--root` adds a search-path
-//! element whose files are only referenced (xschem's `xschem_library` parent, so that
-//! `devices/res.sym` resolves) — they must also be under some `<lib-dir>`. `--xschemrc` (repeatable: pass
-//! `xschem-drc` too) supplies PDK path variables and `drc` procs. `--spiceinit` reads an
+//! element of which only what the others use is converted: xschem's own libraries, a PDK's.
+//! `--xschemrc` (repeatable: pass `xschem-drc` too) supplies PDK path variables and `drc` procs. `--spiceinit` reads an
 //! ngspice `.spiceinit`: its `sourcepath` (`$VAR`s from the environment) is where model
 //! includes are looked up. A Magic `--tech` file's `include`s are read beside it. Writes the outputs
 //! (`<lib>/<cell>.<ext>`, `schemify.project`, `import-report.{md,txt}`) and prints a

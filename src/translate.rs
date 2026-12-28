@@ -364,7 +364,7 @@ struct Tables<'o> {
 }
 
 /// Normalises a `/` path lexically (`.`/`..`/empty components).
-fn normalize(path: &str) -> String {
+pub(crate) fn normalize(path: &str) -> String {
     let abs = path.starts_with('/');
     let mut parts: Vec<&str> = Vec::new();
     for c in path.split('/') {
@@ -400,6 +400,68 @@ fn join(dir: &str, rel: &str) -> String {
     } else {
         normalize(&format!("{dir}/{rel}"))
     }
+}
+
+/// Whether the file is of `file_version` 1.0 (or names none).
+fn is_v10(file: &XschemFile) -> bool {
+    let version = file.global(GlobalTag::Version).unwrap_or("");
+    !version.contains("file_version=") || version.contains("file_version=1.0")
+}
+
+/// What `look` has under the path the reference `symref`, written in file `from`, names: over
+/// the search `roots` in order, then beside `from`.
+fn resolve_ref<T>(
+    roots: &[String],
+    from: &str,
+    v10: bool,
+    symref: &str,
+    look: impl Fn(&str) -> Option<T>,
+) -> Option<T> {
+    let mut r = symref.trim().to_owned();
+    if r.is_empty() || r.contains('@') || r.contains('(') {
+        return None;
+    }
+    if v10 && !r.ends_with(".sym") && !r.ends_with(".sch") {
+        r.push_str(".sym");
+    }
+    if r.starts_with('/') {
+        return look(&normalize(&r));
+    }
+    let here = join(dir_of(from), &r);
+    if r.starts_with("./") || r.starts_with("../") {
+        return look(&here);
+    }
+    roots
+        .iter()
+        .find_map(|root| look(&join(&normalize(root), &r)))
+        .or_else(|| look(&here))
+}
+
+/// The files among those `has` knows that xschem file `path` (its `bytes`) needs: the symbols
+/// its instances name, and a symbol's schematic, the file of its name beside it.
+// ponytail: a schematic a symbol names by `schematic=` is not followed; the report has its row.
+pub(crate) fn references(
+    roots: &[String],
+    path: &str,
+    bytes: &[u8],
+    has: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    let Ok(f) = xschem::read(&String::from_utf8_lossy(bytes)) else {
+        return Vec::new();
+    };
+    let look = |p: &str| has(p).then(|| p.to_owned());
+    let v10 = is_v10(&f);
+    let refs = f.instances.symref.iter();
+    let mut out: Vec<String> = refs
+        .filter_map(|r| resolve_ref(roots, path, v10, f.str(*r), look))
+        .collect();
+    out.extend(
+        path.strip_suffix(".sym")
+            .and_then(|p| look(&format!("{p}.sch"))),
+    );
+    out.sort();
+    out.dedup();
+    out
 }
 
 fn collapse_ws(s: &str) -> String {
@@ -491,8 +553,7 @@ impl<'o> Tables<'o> {
                     XschemFile::default()
                 }
             };
-            let version = file.global(GlobalTag::Version).unwrap_or("");
-            let v10 = !version.contains("file_version=") || version.contains("file_version=1.0");
+            let v10 = is_v10(&file);
             let ext = if path.ends_with(".sym") {
                 Ext::Sym
             } else {
@@ -546,27 +607,10 @@ impl<'o> Tables<'o> {
 
     /// Resolves a symbol or schematic reference made from source `from`.
     fn resolve(&self, from: u32, symref: &str) -> Option<u32> {
-        assert!((from as usize) < self.srcs.len());
-        let mut r = symref.trim().to_owned();
-        if r.is_empty() || r.contains('@') || r.contains("tcleval(") || r.contains('(') {
-            return None;
-        }
-        if self.srcs[from as usize].v10 && !r.ends_with(".sym") && !r.ends_with(".sch") {
-            r.push_str(".sym");
-        }
-        let here = dir_of(&self.srcs[from as usize].path);
-        let look = |p: String| self.index.get(&p).copied();
-        if r.starts_with('/') {
-            return look(normalize(&r));
-        }
-        if r.starts_with("./") || r.starts_with("../") {
-            return look(join(here, &r));
-        }
-        self.opts
-            .roots
-            .iter()
-            .find_map(|root| look(join(&normalize(root), &r)))
-            .or_else(|| look(join(here, &r)))
+        let src = &self.srcs[from as usize];
+        resolve_ref(self.opts.roots, &src.path, src.v10, symref, |p| {
+            self.index.get(p).copied()
+        })
     }
 
     // ------------------------------------------------------------------ 2. classify

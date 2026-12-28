@@ -7,7 +7,7 @@
 //!                                   | Done { writes, summary } | Failed(problems) }
 //! ```
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use crate::cdf::CdfDump;
@@ -16,6 +16,7 @@ use crate::map::Mapping;
 use crate::notes::Notes;
 use crate::report::Report;
 use crate::spice::{self, ModelScan};
+use crate::translate::{normalize, references};
 use crate::virtuoso::{self, ExportOptions, ImportOptions};
 use crate::{Options, tcl, translate_library};
 
@@ -59,7 +60,7 @@ pub enum Command {
 #[derive(Clone, Debug)]
 pub struct XschemImport {
     /// The xschem library search path in order: (directory, convert every `.sym`/`.sch`
-    /// under it). A `false` element (`--root`) is only a prefix references resolve against.
+    /// under it). Of a `false` element (`--root`) only what the converted files use is.
     pub dirs: Vec<(String, bool)>,
     /// `xschemrc` files: PDK path variables and `drc` procs.
     pub rcs: Vec<String>,
@@ -128,6 +129,8 @@ pub struct Job {
     absent: BTreeSet<String>,
     asked: BTreeSet<String>,
     rounds: u32,
+    /// xschem import: the files each source uses, once it is read.
+    uses: BTreeMap<String, Vec<String>>,
     imported: Option<XschemImported>,
 }
 
@@ -140,6 +143,7 @@ impl Job {
             absent: BTreeSet::new(),
             asked: BTreeSet::new(),
             rounds: 0,
+            uses: BTreeMap::new(),
             imported: None,
         }
     }
@@ -351,21 +355,17 @@ impl Job {
         }
     }
 
-    /// Lists the converted directories, reads their `.sym`/`.sch`/`.cir` files, the
+    /// Lists the search path, reads the converted directories' `.sym`/`.sch`/`.cir` files and
+    /// what those use of the other ones (one round per level of the hierarchy), the
     /// `xschemrc`s and the model cards with their includes (one round per include level),
     /// then translates. The import oracle ([`crate::check_output`]) is the command line's:
     /// the guest leaves it out of the module (160 KB).
     fn xschem_import(&mut self, x: &XschemImport) -> Step {
-        let converted: Vec<&str> = x
+        let need: Vec<String> = x
             .dirs
             .iter()
-            .filter(|d| d.1)
-            .map(|d| d.0.as_str())
-            .collect();
-        let need: Vec<String> = converted
-            .iter()
-            .filter(|d| !self.known(d))
-            .map(|d| d.to_string())
+            .filter(|d| !self.known(&d.0))
+            .map(|d| d.0.clone())
             .collect();
         if !need.is_empty() {
             self.asked.extend(need.iter().cloned());
@@ -373,15 +373,20 @@ impl Job {
         }
         let mut sources: Vec<String> = Vec::new();
         let mut seen = BTreeSet::new();
-        for d in &converted {
-            let Some(list) = self.files.get(*d) else {
+        // The files of the `--root`s, by the path a reference comes to.
+        let mut others: BTreeMap<String, String> = BTreeMap::new();
+        for (d, convert) in &x.dirs {
+            let Some(list) = self.files.get(d) else {
                 return Step::Failed(vec![format!("{d}: cannot open")]);
             };
             for rel in String::from_utf8_lossy(list).lines() {
                 let p = format!("{d}/{rel}");
-                if [".sym", ".sch", ".cir"].iter().any(|e| rel.ends_with(e))
-                    && seen.insert(p.clone())
-                {
+                if ![".sym", ".sch", ".cir"].iter().any(|e| rel.ends_with(e)) {
+                    continue;
+                }
+                if !convert {
+                    others.insert(normalize(&p), p);
+                } else if seen.insert(normalize(&p)) {
                     sources.push(p);
                 }
             }
@@ -389,6 +394,28 @@ impl Job {
         let need: Vec<String> = sources.iter().chain(&x.rcs).cloned().collect();
         if need.iter().any(|p| !self.known(p)) {
             return self.ask(need);
+        }
+        let roots: Vec<String> = x.dirs.iter().map(|d| d.0.clone()).collect();
+        let mut at = 0;
+        while at < sources.len() && !others.is_empty() {
+            let p = sources[at].clone();
+            at += 1;
+            let Some(bytes) = self.files.get(&p) else {
+                if self.absent.contains(&p) {
+                    continue;
+                }
+                // Everything found so far, at once: a round per level, not per file.
+                return self.ask(sources);
+            };
+            let uses = self
+                .uses
+                .entry(p)
+                .or_insert_with_key(|p| references(&roots, p, bytes, |q| others.contains_key(q)));
+            for u in uses {
+                if seen.insert(u.clone()) {
+                    sources.push(others[u].clone());
+                }
+            }
         }
         let mut vars: Vec<(String, String)> = Vec::new();
         let mut procs = Vec::new();
@@ -430,7 +457,6 @@ impl Job {
         if !missing.is_empty() {
             return self.ask(missing.into_iter().collect());
         }
-        let roots: Vec<String> = x.dirs.iter().map(|d| d.0.clone()).collect();
         let opts = Options {
             roots: &roots,
             pdk_vars: &vars,
@@ -640,6 +666,48 @@ mod tests {
         assert!(matches!(j.step(), Step::List(_)));
         j.supply("gone", None);
         assert_eq!(j.step(), Step::Failed(vec!["gone: cannot open".into()]));
+    }
+
+    /// Of a `--root` only what the converted files use is read and converted, through the
+    /// schematics of the symbols it holds.
+    #[test]
+    fn xschem_import_takes_what_is_used_of_a_root() {
+        let mut j = Job::new(Command::XschemImport(Box::new(XschemImport {
+            dirs: vec![("lib".into(), true), ("pdk".into(), false)],
+            rcs: Vec::new(),
+            models: Vec::new(),
+            search_dirs: Vec::new(),
+            grid_pm: None,
+            cdf: None,
+            core: true,
+            out_dir: "imp".into(),
+        })));
+        let v = "v {xschem version=3.4.4 file_version=1.2}\n";
+        let sym = format!(
+            "{v}K {{type=subcircuit\nformat=\"@name @pinlist @symname\"}}\nB 5 -1 -1 1 1 {{name=a dir=inout}}\n"
+        );
+        let uses = |r: &str| format!("{v}C {{{r}}} 0 0 0 0 {{name=x1}}\n");
+        assert_eq!(j.step(), Step::List(vec!["lib".into(), "pdk".into()]));
+        j.supply("lib", Some(b"top.sch\n".to_vec()));
+        j.supply(
+            "pdk",
+            Some(b"p/amp.sch\np/amp.sym\np/other.sym\np/res.sym\n".to_vec()),
+        );
+        assert_eq!(j.step(), Step::Read(vec!["lib/top.sch".into()]));
+        j.supply("lib/top.sch", Some(uses("p/amp.sym").into_bytes()));
+        assert_eq!(j.step(), Step::Read(vec!["pdk/p/amp.sym".into()]));
+        j.supply("pdk/p/amp.sym", Some(sym.clone().into_bytes()));
+        assert_eq!(j.step(), Step::Read(vec!["pdk/p/amp.sch".into()]));
+        j.supply("pdk/p/amp.sch", Some(uses("p/res.sym").into_bytes()));
+        assert_eq!(j.step(), Step::Read(vec!["pdk/p/res.sym".into()]));
+        j.supply("pdk/p/res.sym", Some(sym.into_bytes()));
+        let Step::Done { writes, .. } = j.step() else {
+            panic!()
+        };
+        let cells: Vec<&str> = writes.iter().map(|w| w.0.as_str()).collect();
+        assert!(cells.contains(&"imp/p/amp.shcomp"), "{cells:?}");
+        assert!(cells.contains(&"imp/p/res.shprim"), "{cells:?}");
+        assert!(!cells.iter().any(|c| c.contains("other")), "{cells:?}");
     }
 
     #[test]
