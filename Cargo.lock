@@ -260,7 +260,7 @@ dependencies = [
 [[package]]
 name = "spicerack"
 version = "0.2.0"
-source = "git+https://github.com/OpenFAT/SpiceRack?rev=f7fbf3b26806b0e0493412fcee40862a49ccf047#f7fbf3b26806b0e0493412fcee40862a49ccf047"
+source = "git+https://github.com/Scouren/SPRack?rev=f7fbf3b26806b0e0493412fcee40862a49ccf047#f7fbf3b26806b0e0493412fcee40862a49ccf047"
 dependencies = [
  "num-complex",
  "thiserror",

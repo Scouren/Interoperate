@@ -35,7 +35,7 @@ schemify-format.workspace = true
 libm = "0.2"
 # SpiceRack's IR, readers and writers (no simulator backends): the PDK store and model
 # conversion (CLI only). Pinned like the Schemify crates.
-spicerack = { git = "https://github.com/OpenFAT/SpiceRack", rev = "f7fbf3b26806b0e0493412fcee40862a49ccf047", default-features = false, optional = true }
+spicerack = { git = "https://github.com/Scouren/SPRack", rev = "f7fbf3b26806b0e0493412fcee40862a49ccf047", default-features = false, optional = true }
 
 [dev-dependencies]
 # The built guest through the real host (tests/guest.rs).
