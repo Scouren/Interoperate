@@ -13,12 +13,43 @@ d	tran	trannoisemethod	default
 d	tran	noiseseed	1
 d	tran	binnum	16
 d	tran	noiseruns	100
+d	tran	dynamicParameter	Parameter
+d	tran	dynParamChoice	User-defined
+d	tran	dynParamSetChoice	User-defined
+d	tran	dynchoice	Parameter vector
+d	tran	dynamicChoice	Vector
+d	tran	write	spectre.ic
+d	tran	writefinal	spectre.fc
+d	tran	annotate	status
+d	tran	annotatedigits	4
+d	tran	progress_t	60
+d	tran	progress_p	10
+d	tran	maxiters	5
+d	tran	threshold	0.0
+d	tran	detail	node
+d	tran	sort	name
+d	tran	thermalmethod	Steady State
+d	tran	triseLimit	300
+d	tran	resTriseRpt	No
+d	tran	iterNum	2
+d	tran	thermalTimeStep	0
+d	tran	sortMethod	Temperature Rise
+d	tran	triseTemp	0.0
+d	tran	saveChannelOnly	No
 s	tran	stop start outputstart step maxstep minstep errpreset method cmin readic write writefinal ic skipdc relref lteratio strobeperiod strobedelay save nestlvl oppoint skipstart skipstop skipcount infotimes annotate title noisefmax noisefmin noiseseed
 d	dc	anaName	dc
 d	dc	rangeType	Start-Stop
 d	dc	incrType	Automatic
 d	dc	stepTypeLin	Step Size
 d	dc	stepTypeLog	Points Per Decade
+d	dc	write	spectre.dc
+d	dc	oppoint	rawfile
+d	dc	maxiters	150
+d	dc	maxsteps	10000
+d	dc	annotate	status
+d	dc	threshold	0.0
+d	dc	detail	node
+d	dc	sort	name
 s	dc	start stop center span step lin log dec values dev mod param freq oppoint save nestlvl title readns write writefinal force print annotate
 d	ac	anaName	ac
 d	ac	sweep	Frequency
@@ -27,6 +58,10 @@ d	ac	incrType	Automatic
 d	ac	stepTypeLin	Step Size
 d	ac	stepTypeLog	Points Per Decade
 d	ac	outType	Voltage
+d	ac	srcType	port
+d	ac	perturbation	linear
+d	ac	special	None
+d	ac	annotate	status
 s	ac	start stop center span step lin log dec values dev mod param freq prevoppoint save nestlvl title annotate
 d	noise	anaName	noise
 d	noise	sweep	Frequency
@@ -36,6 +71,7 @@ d	noise	stepTypeLin	Step Size
 d	noise	stepTypeLog	Points Per Decade
 d	noise	outType	probe
 d	noise	inType	port
+d	noise	annotate	status
 s	noise	start stop center span step lin log dec values dev mod param freq oprobe iprobe oportv iportv refsideband save nestlvl title annotate
 d	xf	anaName	xf
 d	xf	sweep	Frequency

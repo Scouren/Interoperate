@@ -36,6 +36,51 @@ use interop::virtuoso::ade::mae_xml::{self, Node};
 use super::super::{V, print, read_all};
 use super::MockDb;
 
+/// The form fields `maeGetAnalysis` answers with a value when nothing set them, per analysis,
+/// beside `anaName` (live Virtuoso, tests of our RC bench with an analysis only enabled). What an
+/// import takes for a setting of the user's turns the analysis into Spectre-only code.
+#[rustfmt::skip]
+const ECHOED: [(&str, &[(&str, &str)]); 4] = [
+    ("tran", &[
+        ("trannoisemethod", "default"), ("noiseseed", "1"), ("binnum", "16"),
+        ("noiseruns", "100"), ("dynamicParameter", "Parameter"),
+        ("dynParamChoice", "User-defined"), ("dynParamSetChoice", "User-defined"),
+        ("dynchoice", "Parameter vector"), ("dynamicChoice", "Vector"),
+        ("write", "spectre.ic"), ("writefinal", "spectre.fc"), ("annotate", "status"),
+        ("annotatedigits", "4"), ("progress_t", "60"), ("progress_p", "10"),
+        ("finalTimeOp", "t"), ("maxiters", "5"), ("threshold", "0.0"), ("detail", "node"),
+        ("sort", "name"), ("thermalmethod", "Steady State"), ("triseLimit", "300"),
+        ("resTriseRpt", "No"), ("iterNum", "2"), ("thermalTimeStep", "0"),
+        ("sortMethod", "Temperature Rise"), ("triseTemp", "0.0"), ("saveChannelOnly", "No"),
+    ]),
+    ("dc", &[
+        ("rangeType", "Start-Stop"), ("incrType", "Automatic"), ("stepTypeLin", "Step Size"),
+        ("stepTypeLog", "Points Per Decade"), ("write", "spectre.dc"), ("oppoint", "rawfile"),
+        ("maxiters", "150"), ("maxsteps", "10000"), ("annotate", "status"),
+        ("threshold", "0.0"), ("detail", "node"), ("sort", "name"),
+    ]),
+    ("ac", &[
+        ("sweep", "Frequency"), ("rangeType", "Start-Stop"), ("incrType", "Automatic"),
+        ("stepTypeLin", "Step Size"), ("stepTypeLog", "Points Per Decade"),
+        ("outType", "Voltage"), ("srcType", "port"), ("perturbation", "linear"),
+        ("special", "None"), ("annotate", "status"),
+    ]),
+    ("noise", &[
+        ("sweep", "Frequency"), ("rangeType", "Start-Stop"), ("incrType", "Automatic"),
+        ("stepTypeLin", "Step Size"), ("stepTypeLog", "Points Per Decade"),
+        ("outType", "probe"), ("inType", "port"), ("annotate", "status"),
+    ]),
+];
+
+fn echoes(analysis: &str) -> &'static [(&'static str, &'static str)] {
+    ECHOED.iter().find(|e| e.0 == analysis).map_or(&[], |e| e.1)
+}
+
+/// Whether `maeGetAnalysis` answers field `k` of `analysis` with `v` when nothing set it.
+pub fn is_echo(analysis: &str, k: &str, v: &str) -> bool {
+    (k == "anaName" && v == analysis) || echoes(analysis).contains(&(k, v))
+}
+
 /// The maestro rows of `mockdb::SIGNATURES` (arity and keywords, as virtuoso-bridge-lite's
 /// function database, MIT, lists them).
 pub const ROWS: &[(&str, &str)] = &[
@@ -533,21 +578,19 @@ pub fn call(db: &mut MockDb, name: &str, args: &[V]) -> Option<Result<V, String>
                 return Some(Ok(V::Nil));
             };
             let an = s0(1);
-            // Virtuoso answers form fields it was never given: `anaName` first, and the ac
-            // sweep chooser (virtuoso-bridge-lite maestro-skill-api.md: `(("anaName" "ac")
-            // ("sweep" "Frequency") ("start" "1") …)`).
+            // `anaName` first; the form fields of `ECHOED` answer whether anything set them or not.
             Ok(m.test(k, &s0(0))
                 .and_then(|t| t.analyses.iter().find(|x| x.0 == an))
                 .map_or(V::Nil, |x| {
                     let mut l = vec![V::list(vec![V::str("anaName"), V::str(&an)])];
-                    if an == "ac" && !x.2.iter().any(|o| o.0 == "sweep") {
-                        l.push(V::list(vec![V::str("sweep"), V::str("Frequency")]));
-                    }
-                    l.extend(
-                        x.2.iter()
-                            .filter(|o| o.0 != "anaName")
-                            .map(|(kk, v)| V::list(vec![V::str(kk), v.clone()])),
-                    );
+                    let set = |k: &str| x.2.iter().find(|o| o.0 == k).map(|o| o.1.clone());
+                    let known = |k: &str| k == "anaName" || echoes(&an).iter().any(|e| e.0 == k);
+                    let own = x.2.iter().filter(|o| !known(&o.0));
+                    l.extend(own.map(|(k, v)| V::list(vec![V::str(k), v.clone()])));
+                    // In the form's order, whoever set them.
+                    l.extend(echoes(&an).iter().map(|(k, v)| {
+                        V::list(vec![V::str(k), set(k).unwrap_or_else(|| V::str(v))])
+                    }));
                     V::list(l)
                 }))
         }
@@ -1231,18 +1274,15 @@ fn mock_state(t: &Test) -> String {
             V::str(&t.design.2),
             V::str(&t.simulator),
         ]),
-        // The form fields maeGetAnalysis echoes (anaName, the ac/noise sweep chooser) are
-        // the state's whatever sets them to their echoed value: left out.
+        // The form fields maeGetAnalysis echoes are the state's whatever sets them to their
+        // echoed value: left out.
         V::list(
             t.analyses
                 .iter()
                 .map(|(n, en, o)| {
                     let o: Vec<(String, V)> = o
                         .iter()
-                        .filter(|(k, v)| {
-                            !((k == "anaName" && v.as_str() == Some(n))
-                                || (k == "sweep" && v.as_str() == Some("Frequency")))
-                        })
+                        .filter(|(k, v)| !v.as_str().is_some_and(|v| is_echo(n, k, v)))
                         .cloned()
                         .collect();
                     V::list(vec![V::str(n), b(*en), pairs(&o)])

@@ -802,32 +802,26 @@ fn skill_loader_and_dumper_round_trip_on_the_mock_maestro() {
         "{}",
         i.files["/t/out.sfyx.log"]
     );
-    // Virtuoso (and the mock) echo form fields nothing set: anaName on every analysis, the
-    // ac sweep chooser. The dump carries them; the import drops them (§9.2).
-    let echoed = |r: &Record| {
-        let Ok(n) = r.str(0) else { return r.clone() };
-        if r.tag != "analysis" {
-            return r.clone();
-        }
+    // Virtuoso (and the mock) echo form fields nothing set. The dump carries them; the import
+    // drops them (§9.2).
+    let unset = |r: &Record| {
         let mut f = r.fields.clone();
-        if let Value::List(opts) = &mut f[2] {
-            assert_eq!(
-                opts.first().map(|o| o.items().to_vec()),
-                Some(vec![Value::Str("anaName".into()), Value::Str(n.into())]),
-                "{n}: anaName echoed first"
-            );
+        if r.tag == "analysis"
+            && let Value::List(opts) = &mut f[2]
+        {
+            let n = r.str(0).unwrap();
             opts.retain(|o| match o.items() {
-                [Value::Str(k), Value::Str(v)] => {
-                    !((k == "anaName" && v == n) || (k == "sweep" && v == "Frequency"))
-                }
+                [Value::Str(k), Value::Str(v)] => !skill::mockdb::mae::is_echo(n, k, v),
                 _ => true,
             });
+            // The form answers its fields in its own order, not the one they were set in.
+            opts.sort_by_key(|o| format!("{o:?}"));
         }
         Record::new(&r.tag, f)
     };
     assert_eq!(
-        maestro(&dumped).iter().map(echoed).collect::<Vec<_>>(),
-        maestro(&text),
+        maestro(&dumped).iter().map(unset).collect::<Vec<_>>(),
+        maestro(&text).iter().map(unset).collect::<Vec<_>>(),
         "SKILL dump vs Rust export"
     );
     let man: Files = files
