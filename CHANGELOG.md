@@ -11,6 +11,9 @@ All notable changes to interop are listed here. The format follows
   Spectre code and no longer ran in a SPICE simulator (`forms.tsv` lacked the rows). The mock Virtuoso now answers those fields as the real one does.
 - `xschem-import`: of a `--root` directory, the cells the converted files use are converted too.
   Before they were missing symbols, and a design had to be imported with the whole PDK.
+- `xschem-import`: a symbol reference that leads nowhere (a path of its author's computer, a folder
+  since renamed) is taken for the only file of its name, with a `needs_review:name` row.
+- Fixed: `xschem-import` aborted when a directory was on the search path twice.
 - Removed: the wasm guest (`interop.wasm`, `build.sh`, `wasm/schemify.project`). Schemify runs
   `schemify-interop plugin`. The program is now built for speed, not for a small module.
 

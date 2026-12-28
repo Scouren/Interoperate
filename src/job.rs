@@ -15,7 +15,7 @@ use crate::map::Mapping;
 use crate::notes::Notes;
 use crate::report::Report;
 use crate::spice::{self, ModelScan};
-use crate::translate::{normalize, references};
+use crate::translate::{by_name, normalize, references};
 use crate::virtuoso::{self, ExportOptions, ImportOptions};
 use crate::{Options, tcl, translate_library};
 
@@ -359,14 +359,14 @@ impl Job {
     /// `xschemrc`s and the model cards with their includes (one round per include level),
     /// then translates. The import oracle ([`crate::check_output`]) is the command line's.
     fn xschem_import(&mut self, x: &XschemImport) -> Step {
-        let need: Vec<String> = x
-            .dirs
-            .iter()
-            .filter(|d| !self.known(&d.0))
-            .map(|d| d.0.clone())
-            .collect();
+        let mut need: Vec<String> = Vec::new();
+        for (d, _) in &x.dirs {
+            // Once, however often the search path names it.
+            if !self.known(d) && self.asked.insert(d.clone()) {
+                need.push(d.clone());
+            }
+        }
         if !need.is_empty() {
-            self.asked.extend(need.iter().cloned());
             return Step::List(need);
         }
         let mut sources: Vec<String> = Vec::new();
@@ -394,6 +394,9 @@ impl Job {
             return self.ask(need);
         }
         let roots: Vec<String> = x.dirs.iter().map(|d| d.0.clone()).collect();
+        let converted = seen.clone();
+        let own = by_name(converted.iter().map(String::as_str));
+        let theirs = by_name(others.keys().map(String::as_str));
         let mut at = 0;
         while at < sources.len() && !others.is_empty() {
             let p = sources[at].clone();
@@ -405,13 +408,20 @@ impl Job {
                 // Everything found so far, at once: a round per level, not per file.
                 return self.ask(sources);
             };
-            let uses = self
-                .uses
-                .entry(p)
-                .or_insert_with_key(|p| references(&roots, p, bytes, |q| others.contains_key(q)));
+            let uses = self.uses.entry(p).or_insert_with_key(|p| {
+                let has = |q: &str| converted.contains(q) || others.contains_key(q);
+                // One of the design's own files goes before a library's.
+                let named = |n: &str| match own.contains_key(n) {
+                    true => None,
+                    false => others.keys().nth((*theirs.get(n)?)? as usize).cloned(),
+                };
+                references(&roots, p, bytes, has, named)
+            });
             for u in uses {
-                if seen.insert(u.clone()) {
-                    sources.push(others[u].clone());
+                if let Some(p) = others.get(u)
+                    && seen.insert(u.clone())
+                {
+                    sources.push(p.clone());
                 }
             }
         }
@@ -671,7 +681,9 @@ mod tests {
     #[test]
     fn xschem_import_takes_what_is_used_of_a_root() {
         let mut j = Job::new(Command::XschemImport(Box::new(XschemImport {
-            dirs: vec![("lib".into(), true), ("pdk".into(), false)],
+            dirs: ["lib", "pdk", "lib"]
+                .map(|d| (d.into(), d == "lib"))
+                .to_vec(),
             rcs: Vec::new(),
             models: Vec::new(),
             search_dirs: Vec::new(),
@@ -692,7 +704,8 @@ mod tests {
             Some(b"p/amp.sch\np/amp.sym\np/other.sym\np/res.sym\n".to_vec()),
         );
         assert_eq!(j.step(), Step::Read(vec!["lib/top.sch".into()]));
-        j.supply("lib/top.sch", Some(uses("p/amp.sym").into_bytes()));
+        // On no search path: the only `amp.sym` there is, is the one.
+        j.supply("lib/top.sch", Some(uses("amp.sym").into_bytes()));
         assert_eq!(j.step(), Step::Read(vec!["pdk/p/amp.sym".into()]));
         j.supply("pdk/p/amp.sym", Some(sym.clone().into_bytes()));
         assert_eq!(j.step(), Step::Read(vec!["pdk/p/amp.sch".into()]));
@@ -706,6 +719,12 @@ mod tests {
         assert!(cells.contains(&"imp/p/amp.shcomp"), "{cells:?}");
         assert!(cells.contains(&"imp/p/res.shprim"), "{cells:?}");
         assert!(!cells.iter().any(|c| c.contains("other")), "{cells:?}");
+        let report = &writes.iter().find(|w| w.0.ends_with(".txt")).unwrap().1;
+        let report = String::from_utf8_lossy(report);
+        assert!(
+            report.contains("amp.sym is not there: taken for p/amp.sym"),
+            "{report}"
+        );
     }
 
     #[test]

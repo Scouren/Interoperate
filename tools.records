@@ -62,7 +62,7 @@ tool interop.xschem_import
   provides pdk.import_kit
   field libs str_list required "xschem library directories, in search order; every .sym/.sch under each is converted."
   field out str required "The output directory (project-relative) for the Schemify cells."
-  field roots str_list "Search-path directories whose files are only referenced."
+  field roots str_list "Search-path directories (xschem's own libraries, a PDK's): what libs use of them is converted too."
   field models str_list "Model files, `<file>[:<section>]`, for device limits."
   field xschemrc str_list "xschemrc files (PDK path variables)."
   field no_core int 0 1 "Do not map devices onto the core library. (1 = yes)"

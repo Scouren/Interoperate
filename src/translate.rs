@@ -343,6 +343,7 @@ struct Tables<'o> {
     opts: &'o Options<'o>,
     srcs: Vec<Src>,
     index: HashMap<String, u32>,
+    names: HashMap<String, Option<u32>>,
     syms: Vec<Sym>,
     sym_of_src: Vec<Option<u32>>,
     plans: Vec<Option<Plan>>,
@@ -408,6 +409,31 @@ fn is_v10(file: &XschemFile) -> bool {
     !version.contains("file_version=") || version.contains("file_version=1.0")
 }
 
+/// The path the reference `symref` is; `None` when it is computed, or none.
+fn ref_path(v10: bool, symref: &str) -> Option<String> {
+    let mut r = symref.trim().to_owned();
+    if r.is_empty() || r.contains('@') || r.contains('(') {
+        return None;
+    }
+    if v10 && !r.ends_with(".sym") && !r.ends_with(".sch") {
+        r.push_str(".sym");
+    }
+    Some(r)
+}
+
+/// File name → its row in `paths`, `None` where two files share the name. A reference that
+/// leads nowhere (`/home/someone/design/inv.sym`, a folder since renamed) is taken for the only
+/// file of its name.
+pub(crate) fn by_name<'a>(paths: impl Iterator<Item = &'a str>) -> HashMap<String, Option<u32>> {
+    let mut out = HashMap::new();
+    for (i, p) in paths.enumerate() {
+        out.entry(file_of(p).to_owned())
+            .and_modify(|x| *x = None)
+            .or_insert(Some(i as u32));
+    }
+    out
+}
+
 /// What `look` has under the path the reference `symref`, written in file `from`, names: over
 /// the search `roots` in order, then beside `from`.
 fn resolve_ref<T>(
@@ -417,13 +443,7 @@ fn resolve_ref<T>(
     symref: &str,
     look: impl Fn(&str) -> Option<T>,
 ) -> Option<T> {
-    let mut r = symref.trim().to_owned();
-    if r.is_empty() || r.contains('@') || r.contains('(') {
-        return None;
-    }
-    if v10 && !r.ends_with(".sym") && !r.ends_with(".sch") {
-        r.push_str(".sym");
-    }
+    let r = ref_path(v10, symref)?;
     if r.starts_with('/') {
         return look(&normalize(&r));
     }
@@ -437,14 +457,16 @@ fn resolve_ref<T>(
         .or_else(|| look(&here))
 }
 
-/// The files among those `has` knows that xschem file `path` (its `bytes`) needs: the symbols
-/// its instances name, and a symbol's schematic, the file of its name beside it.
+/// The files xschem file `path` (its `bytes`) needs: the symbols its instances name, and a
+/// symbol's schematic, the file of its name beside it. `has` knows a file by its path, `named`
+/// the only one of a file name.
 // ponytail: a schematic a symbol names by `schematic=` is not followed; the report has its row.
 pub(crate) fn references(
     roots: &[String],
     path: &str,
     bytes: &[u8],
     has: impl Fn(&str) -> bool,
+    named: impl Fn(&str) -> Option<String>,
 ) -> Vec<String> {
     let Ok(f) = xschem::read(&String::from_utf8_lossy(bytes)) else {
         return Vec::new();
@@ -453,7 +475,10 @@ pub(crate) fn references(
     let v10 = is_v10(&f);
     let refs = f.instances.symref.iter();
     let mut out: Vec<String> = refs
-        .filter_map(|r| resolve_ref(roots, path, v10, f.str(*r), look))
+        .filter_map(|r| {
+            resolve_ref(roots, path, v10, f.str(*r), look)
+                .or_else(|| named(file_of(&ref_path(v10, f.str(*r))?)))
+        })
         .collect();
     out.extend(
         path.strip_suffix(".sym")
@@ -587,6 +612,7 @@ impl<'o> Tables<'o> {
         };
         let t = Tables {
             opts,
+            names: by_name(srcs.iter().map(|s| s.path.as_str())),
             srcs,
             index,
             syms: Vec::new(),
@@ -607,6 +633,14 @@ impl<'o> Tables<'o> {
 
     /// Resolves a symbol or schematic reference made from source `from`.
     fn resolve(&self, from: u32, symref: &str) -> Option<u32> {
+        self.resolve_exact(from, symref).or_else(|| {
+            let r = ref_path(self.srcs[from as usize].v10, symref)?;
+            *self.names.get(file_of(&r))?
+        })
+    }
+
+    /// [`Tables::resolve`] by the search path alone, as xschem does.
+    fn resolve_exact(&self, from: u32, symref: &str) -> Option<u32> {
         let src = &self.srcs[from as usize];
         resolve_ref(self.opts.roots, &src.path, src.v10, symref, |p| {
             self.index.get(p).copied()
@@ -2309,6 +2343,13 @@ impl<'o> Tables<'o> {
                 );
                 continue;
             };
+            let src = self.syms[s as usize].src;
+            if self.resolve_exact(fid, symref).is_none() {
+                let used = self.report_path(&self.srcs[src as usize].path);
+                let detail =
+                    format!("{symref} is not there: taken for {used}, the only one of its name");
+                acc.item(fid, line, Class::Review(Reason::Name), 0, detail);
+            }
             out.extend_bbox(f.instances.xy[row]);
             if !sc.bench && self.syms[s as usize].class == SymClass::Cell && top_only(f, row) {
                 // xschem netlists `only_toplevel=true` devices only when this schematic
