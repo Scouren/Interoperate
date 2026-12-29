@@ -356,6 +356,39 @@ fn several_text_displays_of_one_instance_are_one_vtd_line() {
     assert_eq!(out.sfyx.matches("(\"td\" ").count(), 2, "{}", out.sfyx);
 }
 
+/// A kit's transistor whose symbol stayed on the host, bound to a core one by interop.map: where
+/// its pins are is not known, so the wires may miss them. Each net that is lost is a row.
+#[test]
+fn a_mapped_master_that_is_not_in_the_dump_loses_no_net_silently() {
+    let dump = r#"("sfyx" 1 "test")
+("lib" "w")
+("cell" "sw" "design")
+("cv" "schematic" "schematic" 160000)
+("pinfig" 1 "D" 35000 45000 45000 55000 "inputOutput")
+("pinfig" 2 "G" -25000 -5000 -15000 5000 "input")
+("inst" 3 "M0" "kit" "nch" "symbol" 0 0 "R0")
+("wire" 4 (-20000 0 0 0) 0)
+("wire" 5 (40000 30000 40000 50000) 0)
+("tnet" 3 "B" "D")
+("tnet" 3 "D" "D")
+("tnet" 3 "G" "G")
+("tnet" 3 "S" "D")
+("end")
+"#;
+    let map = Mapping::parse(
+        "map core:nmos4 virtuoso kit nch\n  pin d D\n  pin g G\n  pin s S\n  pin b B\n",
+    )
+    .expect("a map");
+    let imp = virtuoso::import(dump, &Files::new(), &map, &ImportOptions::default())
+        .expect("the dump imports");
+    let report = imp.notes.text();
+    assert!(
+        report.contains("needs_review:connectivity\tw/sw")
+            && report.contains("Virtuoso's net D (the cell's pin D M0.d M0.s M0.b)"),
+        "{report}"
+    );
+}
+
 #[test]
 fn cds_param_counts_value_only_words() {
     // A `-` word of paramLabelSet shows its value only, and is still a word.

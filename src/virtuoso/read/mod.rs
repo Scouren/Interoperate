@@ -248,6 +248,17 @@ fn check_connectivity(
         // (instance.pin, Schemify net, Virtuoso net or None: unconnected there). A Schemify
         // net is its name: labels of one name are one net (elab §9.2).
         let mut rows: Vec<(String, &str, Option<&str>)> = Vec::new();
+        let ports: Vec<(&str, String)> = sv
+            .pinfigs
+            .iter()
+            .map(|p| p.term.as_str())
+            .chain(sv.spins.iter().map(|p| p.term.as_str()))
+            .filter(|t| plain(t))
+            .map(|t| (t, net_from_virtuoso(t).text))
+            .collect();
+        for (v, s) in &ports {
+            rows.push((format!("the cell's pin {v}"), s, Some(v)));
+        }
         for inst in sv.insts.iter().filter(|i| plain(&i.name)) {
             let name = profile::inst_from_virtuoso(&inst.name);
             let Some(gi) = g.inst_name.iter().position(|x| *x == name) else {
@@ -255,10 +266,13 @@ fn check_connectivity(
             };
             let pins = sym_pins(&d.cells[g.inst_master[gi] as usize]);
             let tn: Vec<&Conn> = sv.tnets.iter().filter(|t| t.r == inst.r).collect();
-            if tn
-                .iter()
-                .any(|t| !pins.name.contains(&net_from_virtuoso(&t.term).text))
-            {
+            // The pin terminal `term` is here: a mapped master's by its `pin` rows.
+            let row = ctx.map.by_virtuoso(&inst.lib, &inst.cell);
+            let pin_of = |term: &str| {
+                row.and_then(|m| m.pins.iter().find(|p| p.1 == term))
+                    .map_or_else(|| net_from_virtuoso(term).text, |p| p.0.clone())
+            };
+            if tn.iter().any(|t| !pins.name.contains(&pin_of(&t.term))) {
                 continue; // re-mastered onto other pin names
             }
             for (p, pn) in pins.name.iter().enumerate() {
@@ -266,7 +280,7 @@ fn check_connectivity(
                 if node == crate::nets::NO_NODE || pins.alias[p].is_some() {
                     continue;
                 }
-                let v = tn.iter().find(|t| net_from_virtuoso(&t.term).text == *pn);
+                let v = tn.iter().find(|t| pin_of(&t.term) == *pn);
                 if v.is_some_and(|t| !plain(&t.term) || !plain(&t.net)) {
                     continue;
                 }
