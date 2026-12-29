@@ -16,14 +16,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use schemify_format::{Document, FileKind, IdRng, Orient, RecordKind, fresh_id, is_id, parse};
+use schemify_format::{
+    Document, FileKind, IdRng, Orient, RecordKind, fresh_id, is_id, is_word, parse,
+};
 
 use super::ade;
 use super::ael::{self, AelName};
 use super::devices;
 use super::{Import, ImportOptions};
 use crate::design::{
-    Files, cell_path, copy_header, push_anchored, push_attr, push_lib, push_record,
+    Files, INST_ATTRS, cell_path, copy_header, push_anchored, push_attr, push_lib, push_record,
 };
 use crate::map::{CORE_LIB, Mapping, ROOT_LIB};
 use crate::merge;

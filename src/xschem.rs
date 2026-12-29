@@ -363,6 +363,8 @@ enum LevelEnd {
 fn read_level(c: &mut Cursor, out: &mut XschemFile, level: Level) -> LevelEnd {
     assert!(out.records_read == 0 && out.issues.is_empty());
     let mut prev_instance: Option<u32> = None;
+    // Blocks open inside a skipped one: counted, so that nesting costs no stack.
+    let mut nested = 0u32;
     let end = loop {
         c.skip_ws();
         if c.at_end() {
@@ -373,7 +375,11 @@ fn read_level(c: &mut Cursor, out: &mut XschemFile, level: Level) -> LevelEnd {
         c.pos += 1;
         if tag == b']' && level != Level::Top {
             c.skip_line();
-            break LevelEnd::Closed;
+            if nested == 0 {
+                break LevelEnd::Closed;
+            }
+            nested -= 1;
+            continue;
         }
         let (line, col) = c.loc(start);
         if out.records_read == MAX_RECORDS {
@@ -425,7 +431,11 @@ fn read_level(c: &mut Cursor, out: &mut XschemFile, level: Level) -> LevelEnd {
                         }
                     }
                     (Level::Top, None) => skip_block(c, IssueKind::StrayEmbedOpen),
-                    (Level::Embedded | Level::Skipped, _) => skip_block(c, IssueKind::NestedEmbed),
+                    (Level::Embedded, _) => skip_block(c, IssueKind::NestedEmbed),
+                    (Level::Skipped, _) => {
+                        nested += 1;
+                        Err(IssueKind::NestedEmbed)
+                    }
                 }
             }
             b']' => {
@@ -912,6 +922,18 @@ mod tests {
         assert_eq!(e.body.lines.xy, vec![[225_000, 0, 1_020_000, 0]]);
         assert_eq!(e.body.issues[0].kind, IssueKind::NestedEmbed);
         assert!(f.issues.is_empty());
+    }
+
+    #[test]
+    fn nested_blocks_cost_no_stack() {
+        let n = 200_000;
+        let src = format!("{}{}N 0 0 1 1 {{}}\n", "[\n".repeat(n), "]\n".repeat(n));
+        let f = read(&src).unwrap();
+        assert_eq!(f.issues.len(), 1);
+        assert_eq!(f.issues[0].kind, IssueKind::StrayEmbedOpen);
+        assert_eq!(f.wires.xy.len(), 1, "the block ends at its own bracket");
+        let open = read(&"[\n".repeat(n)).unwrap();
+        assert_eq!(open.issues[0].kind, IssueKind::UnterminatedEmbed);
     }
 
     #[test]

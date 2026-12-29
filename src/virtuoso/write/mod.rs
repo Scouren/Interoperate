@@ -23,7 +23,7 @@ use super::read::{
 };
 use super::{Export, ExportOptions, ade};
 use crate::align;
-use crate::design::{Cell, Design, geom, sym_pins};
+use crate::design::{Cell, Design, INST_ATTRS, geom, sym_pins};
 use crate::map::{self, How, Mapping, Plan};
 use crate::merge;
 use crate::nets;

@@ -475,6 +475,19 @@ pub(crate) fn push_anchored(
     debug_assert_eq!(doc.fields(r).len(), 5);
 }
 
+/// The attributes of an instance that are no override of a param of its cell.
+pub(crate) const INST_ATTRS: [&str; 9] = [
+    "at",
+    "name",
+    "ignore",
+    "inherit",
+    "vview",
+    "vprop",
+    "vtd",
+    "cached",
+    crate::xschem_out::XSPROP,
+];
+
 /// Appends attribute `key` with `values` to the current record.
 ///
 /// # Panics

@@ -22,6 +22,7 @@ use std::fmt::Write as _;
 
 use schemify_format::{Document, RecordKind, parse, write};
 
+use crate::cr_lines;
 use crate::design::{copy_attr, copy_header};
 use crate::notes::Notes;
 use crate::sfyx::{self, Record};
@@ -681,9 +682,8 @@ pub fn with_code(
     out.begin_record(RecordKind::Code);
     out.push_field(view);
     out.push_field("spectre");
-    for line in subckt_body(netlist, cell_name).lines() {
-        out.push_verbatim(line.trim_end_matches('\r'));
-    }
+    let lines = subckt_body(netlist, cell_name).lines();
+    lines.flat_map(cr_lines).for_each(|l| out.push_verbatim(l));
     Ok(write(&out).into_bytes())
 }
 

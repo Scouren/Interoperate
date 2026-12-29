@@ -27,6 +27,7 @@ use schemify_format::{
 use crate::attr::{Attrs, at_tokens};
 use crate::cdf::{CdfDump, CdfType};
 use crate::core::{self, DeviceMap};
+use crate::cr_lines;
 use crate::limits;
 use crate::report::{Class, Drop, Item, Report};
 use crate::spice::{self, ModelScan};
@@ -3747,7 +3748,8 @@ fn netlist_text(text: &str, vars: &[(String, String)]) -> Result<String, String>
 fn lines(text: &str) -> Vec<String> {
     let v: Vec<String> = text
         .lines()
-        .map(|l| l.trim_end_matches('\r').replace(['\r', '\0'], ""))
+        .flat_map(cr_lines)
+        .map(|l| l.replace('\0', ""))
         .collect();
     let start = v
         .iter()

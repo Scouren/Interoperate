@@ -5,6 +5,7 @@
 //! definition files and, for a view of several tests, its `test` record.
 
 use super::*;
+use crate::cr_lines;
 
 /// A Spectre word for `v`: quoted when empty or holding white space, `"`, `\` or `=`.
 pub(super) fn spectre_word(v: &str) -> String {
@@ -1160,9 +1161,8 @@ fn import_test(
             }
             None => {
                 push_record(bench, RecordKind::Code, &[stem, "spectre"]);
-                for l in body.lines() {
-                    bench.push_verbatim(&l.replace('\r', ""));
-                }
+                let lines = body.lines().flat_map(cr_lines);
+                lines.for_each(|l| bench.push_verbatim(l));
                 taken.defns.push((stem.to_owned(), body.clone()));
             }
         }

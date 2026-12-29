@@ -114,6 +114,7 @@ tool interop.virtuoso_pull
   field vlib str required "The Virtuoso library to pull."
   field cells str_list "Only these cells (default: every cell)."
   field refs str_list "Other libraries whose masters travel with it (their symbols and CDF leave the host)."
+  field pins int 0 1 "Draw the masters of the libraries not in refs around their pins: only the names, directions and places of those leave the host (1 = yes)."
   field no_maestro int 0 1 "Leave the maestro setups out (1 = yes)."
   field analoglib int 0 1 "Re-master analogLib instances onto core cells (1 = yes)."
   field libs str_list "Library renames `VirtuosoLib=SchemifyLib`."

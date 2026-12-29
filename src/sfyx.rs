@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 /// One element of a record.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Value {
-    /// A string (any bytes of valid UTF-8).
+    /// A string: UTF-8, without NUL when read, since a SKILL string cannot hold one.
     Str(String),
     /// A 32-bit integer (SKILL fixnums are 32-bit).
     Int(i32),
@@ -186,7 +186,7 @@ const DEPTH_MAX: u32 = 32;
 /// # Errors
 ///
 /// The first malformed line: not a list starting with a string tag, a bare word, a float,
-/// a zero-padded or out-of-range integer, a bad escape, or more than [`RECORDS_MAX`] records.
+/// a zero-padded or out-of-range integer, a bad escape, a NUL, or more than [`RECORDS_MAX`] records.
 /// A missing `("end")` is not an error here; [`require_complete`] checks it.
 pub fn read(text: &str) -> Result<Vec<Record>, Error> {
     let mut out = Vec::new();
@@ -348,6 +348,9 @@ impl Parser<'_> {
                 }
                 _ => out.push(b),
             }
+        }
+        if out.contains(&0) {
+            return Err(self.err("a string cannot hold NUL"));
         }
         String::from_utf8(out)
             .map(Value::Str)
@@ -598,6 +601,8 @@ mod tests {
             "(\"a\" 99999999999)",
             "(\"a\"",
             "(\"a\") x",
+            "(\"a\" \"\\000\")",
+            "(\"a\" \"\0\")",
         ] {
             assert!(read(bad).is_err(), "{bad} should be refused");
         }

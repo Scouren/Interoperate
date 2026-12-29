@@ -4,6 +4,7 @@
 //! (§6.1).
 
 use super::*;
+use crate::cr_lines;
 
 /// The symbol pins of a dump cell (§6.2 symbol pin row): one pin per terminal at its first
 /// pin rectangle, further rectangles as alias pins, in spectre `termOrder` else sorted.
@@ -767,9 +768,8 @@ pub(super) fn build(
         if let Some(b) = body {
             doc.begin_record(RecordKind::Body);
             doc.push_field(name);
-            for line in b.strip_suffix('\n').unwrap_or(b).split('\n') {
-                doc.push_verbatim(line.trim_end_matches('\r'));
-            }
+            let lines = b.strip_suffix('\n').unwrap_or(b).split('\n');
+            lines.flat_map(cr_lines).for_each(|l| doc.push_verbatim(l));
         }
     }
     (doc, stash_text)

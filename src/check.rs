@@ -9,6 +9,7 @@ use crate::expr::{Mode, Program, Template};
 use schemify_format::{Document, FileKind, RecordKind, parse, write};
 
 use crate::core::core_library;
+use crate::design::INST_ATTRS;
 use crate::template::BUILTINS;
 
 /// Checks translated outputs (`(path, bytes)` as [`crate::translate_library`] returns
@@ -229,13 +230,7 @@ fn check_expressions(
                 let scope = |i: &str| is_param(i) || vars.iter().any(|v| v == i);
                 for a in d.attrs(r) {
                     let key = d.attr_key(a);
-                    // Interop's own attributes (§7.5, `xsprop` the kept xschem value), not
-                    // overrides.
-                    if matches!(
-                        key,
-                        "at" | "name" | "ignore" | "inherit" | "vview" | "vprop" | "vtd"
-                    ) || key == crate::xschem_out::XSPROP
-                    {
+                    if INST_ATTRS.contains(&key) {
                         continue;
                     }
                     let v = d.attr_value(a, 0).unwrap_or("");

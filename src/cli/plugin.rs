@@ -26,7 +26,7 @@
 //! | `interop.xschem_export` | `xschem-export` | `cells`, `out`, `project?` |
 //! | `interop.xschem_import` | `xschem-import` | `libs`, `out`, `roots?`, `models?`, `xschemrc?`, `no_core?` |
 //! | `interop.install_skill` | `install-skill` | `dir` |
-//! | `interop.virtuoso_pull` | `virtuoso-pull` | `host`, `vlib`, `cells?`, `refs?`, `no_maestro?`, `analoglib?`, `libs?` |
+//! | `interop.virtuoso_pull` | `virtuoso-pull` | `host`, `vlib`, `cells?`, `refs?`, `pins?`, `no_maestro?`, `analoglib?`, `libs?` |
 //! | `interop.virtuoso_push` | `virtuoso-push` | `cells`, `host`, `into?`, `overwrite?`, `callbacks?`, `core_cells?`, `libs?` |
 //! | `pdk.fetch` | `ciel` | `action` (`enable`, `fetch`, `ls-remote`), `family`, `root?`, `version?`, `libs?` |
 //! | `pdk.models` | `pdk-models` | `root`, `entries`, `from`, `to`, `out` (exit 1: `notes`) |
@@ -353,7 +353,11 @@ fn plan(root: &Path, tool: &str, a: &Json) -> Result<Plan, String> {
             for r in list("refs")? {
                 push(&["--ref", r]);
             }
-            for (key, flag) in [("no_maestro", "--no-maestro"), ("analoglib", "--analoglib")] {
+            for (key, flag) in [
+                ("pins", "--pins"),
+                ("no_maestro", "--no-maestro"),
+                ("analoglib", "--analoglib"),
+            ] {
                 if a.flag(key) {
                     push(&[flag]);
                 }

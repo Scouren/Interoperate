@@ -289,7 +289,7 @@ pub(super) fn schematic_out(
                 "vprop" => {
                     let vals: Vec<&str> = c.doc.attr_values(a).collect();
                     for t in vals.chunks_exact(3) {
-                        if c.attr(rec, t[0]).is_none() {
+                        if INST_ATTRS.contains(&t[0]) || c.attr(rec, t[0]).is_none() {
                             cv.props.push(Prop::new(r, t[0], t[1], t[2]));
                         }
                     }

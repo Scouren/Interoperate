@@ -120,6 +120,12 @@ impl Span {
     }
 }
 
+/// The lines in one `\n`-ended line of a file whose line ends are (also) CRs. None holds a CR,
+/// which a verbatim line of a Schemify file must not.
+pub(crate) fn cr_lines(line: &str) -> impl Iterator<Item = &str> {
+    line.trim_end_matches('\r').split('\r')
+}
+
 /// Largest input [`xschem::read`] accepts, in bytes (2^30, the cap of
 /// `docs/spec/format.md` §2). Larger inputs are refused before parsing.
 pub const MAX_INPUT_BYTES: usize = 1 << 30;

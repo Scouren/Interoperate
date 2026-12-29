@@ -456,6 +456,70 @@ fn a_mapped_master_whose_pins_are_known_keeps_its_nets() {
     }
 }
 
+/// A property whose name no attribute can have, or which means something else on an instance,
+/// is kept with its type and goes back.
+#[test]
+fn a_property_of_any_name_crosses_both_ways() {
+    let props = [
+        r#"("prop" 1 "my note" "string" "check w/l")"#,
+        r#"("prop" 1 "at" "string" "corner")"#,
+        r#"("prop" 1 "name" "string" "R left")"#,
+    ];
+    let dump = format!(
+        r#"("sfyx" 1 "test")
+("lib" "w")
+("cell" "r" "design")
+("cv" "symbol" "schematicSymbol" 160000)
+("term" "p" "inputOutput" "")
+("pinfig" 1 "p" -5000 -5000 5000 5000)
+("cell" "top" "design")
+("cv" "schematic" "schematic" 160000)
+("inst" 1 "I0" "w" "r" "symbol" 0 0 "R0")
+{}
+("end")
+"#,
+        props.join("\n")
+    );
+    let map = Mapping::default();
+    let imp = virtuoso::import(&dump, &Files::new(), &map, &ImportOptions::default())
+        .expect("the dump imports");
+    let files: Files = imp.files.into_iter().collect();
+    let problems = interop::check_output(&files.clone().into_iter().collect::<Vec<_>>());
+    assert!(problems.is_empty(), "{problems:#?}");
+    let d = common::load_all(&files);
+    let top = d.find("w/top.shbench").expect("cell");
+    let out = virtuoso::export(&d, &[top], &map, &ExportOptions::default()).expect("exports");
+    for p in props {
+        let (_, tail) = p.split_once("\"prop\" 1 ").unwrap();
+        assert!(out.sfyx.contains(tail), "{p} is missing:\n{}", out.sfyx);
+    }
+}
+
+/// A CR alone ends a line too: what follows a `//` comment stays code, and no CR reaches the file.
+#[test]
+fn a_text_views_carriage_returns_are_line_ends() {
+    let dump = r#"("sfyx" 1 "test")
+("lib" "w")
+("cell" "r" "design")
+("cv" "symbol" "schematicSymbol" 160000)
+("term" "p" "inputOutput" "")
+("pinfig" 1 "p" -5000 -5000 5000 5000)
+("textview" "veriloga" "veriloga.va" "module r(p); // one\r  electrical p;\r\nendmodule\r\r\n")
+("end")
+"#;
+    let imp = virtuoso::import(
+        dump,
+        &Files::new(),
+        &Mapping::default(),
+        &ImportOptions::default(),
+    )
+    .expect("the dump imports");
+    let (_, r) = imp.files.iter().find(|f| f.0.starts_with("w/r.")).unwrap();
+    let r = String::from_utf8_lossy(r);
+    let want = "  | module r(p); // one\n  |   electrical p;\n  | endmodule\n";
+    assert!(r.contains(want), "{r}");
+}
+
 #[test]
 fn cds_param_counts_value_only_words() {
     // A `-` word of paramLabelSet shows its value only, and is still a word.

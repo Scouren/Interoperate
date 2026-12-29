@@ -23,6 +23,14 @@ All notable changes to interop are listed here. The format follows
 - Fixed: a device `interop.map` binds to a cell with its pins elsewhere lost its nets on import. It
   is placed so that its pins land on the master's, as an analogLib device is; a pin that still
   misses is joined by labels.
+- Added: `interop.virtuoso_pull` takes `pins`, the tool's form of `--pins`.
+- Fixed: a Virtuoso import aborted on an instance property whose name has a space or another
+  character no attribute can have, and wrote a file nothing reads for one called `at` or `name`.
+  Both are kept with their type (`vprop`) and go back.
+- Fixed: a Virtuoso import, and `layout-export`, aborted on a carriage return inside a line. It
+  ends the line: where it was dropped before, the code after a `//` comment became part of it.
+- Fixed: an xschem file of many nested `[` blocks overflowed the stack.
+- Fixed: a NUL in a `.sfyx` string is refused; no SKILL string holds one, and it did not come back.
 - Removed: the wasm guest (`interop.wasm`, `build.sh`, `wasm/schemify.project`). Schemify runs
   `schemify-interop plugin`. The program is now built for speed, not for a small module.
 

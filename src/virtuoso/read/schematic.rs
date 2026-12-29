@@ -367,6 +367,11 @@ pub(super) fn schematic_in(
             } else {
                 (p.name.clone(), None)
             };
+            // No attribute can have this name, or it means something else on an instance.
+            if !is_word(&sname) || INST_ATTRS.contains(&sname.as_str()) {
+                vprops.push(p);
+                continue;
+            }
             let pkind = iface.kind(&sname).map(str::to_owned);
             let value = match (pkind.as_deref(), p.ty.as_str()) {
                 (_, "boolean") => ael::bool_from_cdf(&p.value).map(str::to_owned),
