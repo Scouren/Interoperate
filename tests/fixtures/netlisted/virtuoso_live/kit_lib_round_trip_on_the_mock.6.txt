@@ -3,7 +3,7 @@ top top.shcomp for Ngspice
 schemify 1 shprim
   doc "NMOS transistor (editor fixture)"
   prefix M
-  vsym f5f4766a46adddf7
+  vsym 8dbe30589061d442
 
 pin D inout 20 -30
 pin G in -20 0
@@ -40,7 +40,7 @@ stext 25 12 R0 W={W}
 schemify 1 shprim
   doc "PMOS transistor (editor fixture)"
   prefix M
-  vsym f8e9411f7d94325b
+  vsym dadb70f5365259f6
 
 pin D inout 20 30
 pin G in -20 0
@@ -75,7 +75,7 @@ stext 25 12 R0 W={W}
 schemify 1 shcomp
   doc "CMOS inverter (editor fixture)"
   prefix x
-  vsym 3765ee9924fdb063
+  vsym aefe6f4b0a8f2089
   vsch 9f59b8e30c3ebcfb
   vcdf 393abafb700fb87b
   vcdfrec "(\"cdf\" \"\")"
@@ -147,7 +147,7 @@ lib dev path dev
 schemify 1 shcomp
   doc "Two-inverter buffer: an inverter cell used as a hierarchical sub-cell"
   prefix x
-  vsym ac1abc5bad4f292e
+  vsym a66a81397a954b38
   vsch bdcff5bf1153b3cb
   vcdf 5b20fb207c893c7e
 

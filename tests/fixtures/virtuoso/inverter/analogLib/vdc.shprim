@@ -1,7 +1,7 @@
 schemify 1 shprim
   provenance "virtuoso analogLib/vdc"
   vibox none
-  vsym 4069f7c95ac16f3c
+  vsym 7bf18978f6eb4267
 
 pin PLUS inout 0 -30
   vplabel none
@@ -32,5 +32,5 @@ line 0 -30 0 -15
 line 0 15 0 30
 
 stext 18 0 R0 vdc={vdc}
-  size 0.6
+  size 0.12
   vlabel annotate drawing lowerLeft stick IL cdsParam(1) vdc={vdc}

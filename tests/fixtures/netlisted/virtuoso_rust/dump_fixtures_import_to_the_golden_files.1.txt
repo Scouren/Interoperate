@@ -3,7 +3,7 @@ top demo/tb_inv.shbench for Ngspice
 schemify 1 shprim
   provenance "virtuoso analogLib/nmos4"
   vibox -22 -32 25 32
-  vsym cb86c36be852280f
+  vsym 863c265338db1887
 
 pin D inout 20 -30
   vplabel none
@@ -41,16 +41,16 @@ poly 5 15 20 15 20 30
 line 5 0 20 0
 
 stext 25 8 R0 w={w}
-  size 0.6
+  size 0.12
   vlabel annotate drawing lowerLeft stick IL cdsParam(1) w={w}
 stext 25 -8 R0 {name}
-  size 0.6
+  size 0.12
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == analogLib/pmos4.shprim
 schemify 1 shprim
   provenance "virtuoso analogLib/pmos4"
   vibox -22 -32 25 32
-  vsym 99adbc7d22ee7ccc
+  vsym 13d39b393d1f3ec3
 
 pin D inout 20 30
   vplabel none
@@ -85,13 +85,13 @@ poly 5 -15 20 -15 20 -30
 poly 5 15 20 15 20 30
 
 stext 25 -8 R0 {name}
-  size 0.6
+  size 0.12
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == analogLib/vdc.shprim
 schemify 1 shprim
   provenance "virtuoso analogLib/vdc"
   vibox none
-  vsym 4069f7c95ac16f3c
+  vsym 7bf18978f6eb4267
 
 pin PLUS inout 0 -30
   vplabel none
@@ -122,13 +122,13 @@ line 0 -30 0 -15
 line 0 15 0 30
 
 stext 18 0 R0 vdc={vdc}
-  size 0.6
+  size 0.12
   vlabel annotate drawing lowerLeft stick IL cdsParam(1) vdc={vdc}
 == demo/inv.shcomp
 schemify 1 shcomp
   vibox -42 -32 42 22
-  vsym aab279831c8cf04a
-  vsch 45798dddecceda77
+  vsym d5cadbd6bafd13fc
+  vsch 68c23eddc07a3f70
   vcdf d6c8dc96356fe4c9
   vcdfrec "(\"cdf\" \"\")"
   vcdfrec "(\"siminfo\" \"spectre\" ((\"termOrder\" (\"A\" \"Y\"))))"
@@ -150,10 +150,10 @@ circle 18 0 3
 line 21 0 40 0
 
 stext -20 -30 R0 {name}
-  size 0.8
+  size 0.16
   vlabel instance label lowerLeft stick NLP [@instanceName] {name}
 stext -20 30 R0 {cell}
-  size 0.8
+  size 0.16
   vlabel device label upperLeft stick NLP [@partName] {cell}
 
 inst bzm0kc analogLib:pmos4
@@ -190,7 +190,7 @@ port n1rj7r -60 0 R0 A
 port y7sr15 60 0 R0 Y
 
 text 47v4a9 -60 -120 R0 "CMOS inverter"
-  size 1
+  size 0.2
   vlabel text drawing lowerLeft stick normal
 == demo/tb_inv.shbench
 schemify 1 shbench

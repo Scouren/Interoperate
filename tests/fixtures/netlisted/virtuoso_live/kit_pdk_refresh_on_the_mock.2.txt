@@ -3,7 +3,7 @@ top tb.shbench for Ngspice
 schemify 1 shprim
   doc "Capacitor (run fixture)"
   prefix C
-  vsym 4b1ffa204463a9d5
+  vsym ecb7ed04ab0f1eb6
 
 pin A inout 0 -30
 pin B inout 0 30
@@ -27,7 +27,7 @@ stext 16 2 R0 C={eng(C)}
 schemify 1 shprim
   doc "Resistor (run fixture)"
   prefix R
-  vsym 3b32237a5945e7a3
+  vsym 3984444a46fed8fc
 
 pin A inout 0 -30
 pin B inout 0 30

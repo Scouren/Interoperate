@@ -73,7 +73,7 @@ lib sky130_fd_pr path sky130_fd_pr
 schemify 1 shprim
   provenance "virtuoso sky130_fd_pr/nfet_01v8"
   vibox -40 -40 40 40
-  vsym 25a1f83230558b23
+  vsym 2b36cbf00740bf50
 
 pin D inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -102,5 +102,5 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}

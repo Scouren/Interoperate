@@ -14,6 +14,10 @@ All notable changes to interop are listed here. The format follows
 - `xschem-import`: a symbol reference that leads nowhere (a path of its author's computer, a folder
   since renamed) is taken for the only file of its name, with a `needs_review:name` row.
 - Fixed: `xschem-import` aborted when a directory was on the search path twice.
+- Fixed: the texts of Virtuoso symbols and notes were five times too large in Schemify, and
+  Schemify's five times too small in Virtuoso. Both now have the height they are drawn with.
+- `virtuoso-import`: the comparison with Virtuoso's own nets covers a cell's pins, and devices
+  `interop.map` binds to other pin names. A net such a device lost had no report row.
 - Removed: the wasm guest (`interop.wasm`, `build.sh`, `wasm/schemify.project`). Schemify runs
   `schemify-interop plugin`. The program is now built for speed, not for a small module.
 

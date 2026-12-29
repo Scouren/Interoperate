@@ -3,7 +3,7 @@ top sfyprobe_s/conn.shbench for Spectre
 schemify 1 shprim
   provenance "virtuoso analogLib/nmos"
   vibox 0 -30 40 30
-  vsym 76f609e6007173c0
+  vsym aa61a8615ff83784
 
 pin D inout 40 -30
   vplabel none
@@ -45,22 +45,22 @@ line 0 0 18 0
 line 40 -30 40 30
 
 stext 45 -5 R0 {model}
-  size 0.8
+  size 0.16
   vlabel annotate drawing lowerLeft stick IL cdsParam(1) {model}
 stext 45 10 R0 l={l}
-  size 0.8
+  size 0.16
   vlabel annotate drawing lowerLeft stick IL cdsParam(2) l={l}
 stext 45 25 R0 w={w}
-  size 0.8
+  size 0.16
   vlabel annotate drawing lowerLeft stick IL cdsParam(3) w={w}
 stext 45 -20 R0 {name}
-  size 0.8
+  size 0.16
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == analogLib/res.shprim
 schemify 1 shprim
   provenance "virtuoso analogLib/res"
   vibox -20 0 20 60
-  vsym a8ae32727267130d
+  vsym 0111b70ea87e713d
 
 pin PLUS inout 0 0
   vplabel none
@@ -100,16 +100,16 @@ line 0 0 0 15
 line 0 45 0 60
 
 stext 15 25 R0 r={r}
-  size 0.8
+  size 0.16
   vlabel annotate drawing lowerLeft stick IL cdsParam(1) r={r}
 stext 15 40 R0 tc1={tc1}
-  size 0.8
+  size 0.16
   vlabel annotate drawing lowerLeft stick IL cdsParam(2) tc1={tc1}
 stext 15 55 R0 tc2={tc2}
-  size 0.8
+  size 0.16
   vlabel annotate drawing lowerLeft stick IL cdsParam(3) tc2={tc2}
 stext 15 10 R0 {name}
-  size 0.8
+  size 0.16
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == basic/cds_thru.shprim
 schemify 1 shprim
@@ -295,7 +295,7 @@ inst qk9akc ./ms@sheet001
 == sfyprobe_s/ms@sheet001.shcomp
 schemify 1 shcomp
   vibox 0 0 440 360
-  vsym d6ae5d030d936bdd
+  vsym f6a9090719690513
   vsch d154b030ce2ba750
   vcdf a8bd54c6496b9dfb
 
@@ -305,7 +305,7 @@ param sheetNumber ""
 impl schematic schematic
 
 stext 220 60 R0 {sheetNumber}
-  size 4
+  size 0.8
   hcenter
   vcenter
   vlabel text drawing centerCenter stick NLP [@sheetNumber] {sheetNumber}
@@ -316,7 +316,7 @@ inst eb0gx2 analogLib:res
 == sfyprobe_s/ms@sheet002.shcomp
 schemify 1 shcomp
   vibox 0 0 440 360
-  vsym d6ae5d030d936bdd
+  vsym f6a9090719690513
   vsch cbf29ce484222325
   vcdf a8bd54c6496b9dfb
 
@@ -326,7 +326,7 @@ param sheetNumber ""
 impl schematic schematic
 
 stext 220 60 R0 {sheetNumber}
-  size 4
+  size 0.8
   hcenter
   vcenter
   vlabel text drawing centerCenter stick NLP [@sheetNumber] {sheetNumber}

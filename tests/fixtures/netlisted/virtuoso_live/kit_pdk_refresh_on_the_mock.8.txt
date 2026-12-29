@@ -3,7 +3,7 @@ top ota.shcomp for Ngspice
 schemify 1 shprim
   doc "sky130 nfet_01v8 (docs-page demo fixture): W and L in metres, emitted in microns"
   prefix M
-  vsym b42b0824374b3e65
+  vsym 5b68ae739f1249eb
 
 pin d inout 20 -30
 pin g in -20 0
@@ -43,7 +43,7 @@ stext 25 13 R0 L={eng(L)}
 schemify 1 shprim
   doc "sky130 pfet_01v8 (docs-page demo fixture): W and L in metres, emitted in microns"
   prefix M
-  vsym 6f2677e9dfeb1f45
+  vsym 2e49448505504dcb
 
 pin s inout 20 -30
 pin g in -20 0
@@ -85,7 +85,7 @@ stext 25 13 R0 L={eng(L)}
 schemify 1 shcomp
   doc "Five-transistor OTA sized by gm/Id: the docs page derives every W from the gmid plugin"
   prefix x
-  vsym ddf75f153b65872c
+  vsym 6424802d96826f23
   vsch a1084b4c43102f21
   vcdf 7cffa9c827429505
   vcdfrec "(\"cdf\" \"\")"

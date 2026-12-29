@@ -84,13 +84,13 @@ pub fn on_dbu_grid(v: i32, dbu: i32) -> bool {
     (i64::from(v) * i64::from(dbu)) % MILLI_PER_INCH == 0
 }
 
-/// Text height per Schemify `size`, both in milli-units: `height = size × 10` (§3.5).
-pub const HEIGHT_PER_SIZE_MILLI: i32 = 10;
+/// Text height per Schemify `size`, both in milli-units: `size` 0.4 is drawn 20 units high, as
+/// xschem draws it. Virtuoso's usual label, 1/16 inch or 10 units, is `size` 0.2.
+pub const HEIGHT_PER_SIZE_MILLI: i32 = 50;
 
-/// The export height (milli-units) of a Schemify text `size` (milli): `size × 10`, rounded
-/// half up to whole database units of 1/160 inch and at least one, as Virtuoso stores label
-/// heights (live Virtuoso run: size 0.18 came back 0.2, 0.25 came back 0.3). Saturates at
-/// the largest whole-unit height an `i32` holds.
+/// The export height (milli-units) of a Schemify text `size` (milli), rounded half up to whole
+/// database units of 1/160 inch and at least one, as Virtuoso stores label heights: a size
+/// comes back to 0.02. Saturates at the largest whole-unit height an `i32` holds.
 pub fn height_of_size(size_milli: i32) -> i32 {
     let dbu = MILLI_PER_INCH / 160;
     let h = i64::from(size_milli) * i64::from(HEIGHT_PER_SIZE_MILLI);
@@ -111,10 +111,11 @@ pub fn height_from_virtuoso(height: i32, upi: i32) -> i64 {
     i64::from(height) * MILLI_PER_INCH / i64::from(upi)
 }
 
-/// The Schemify `size` (milli) of a text `height_milli` high: a tenth, rounded half up
-/// (`i32::MAX` past the range).
+/// The Schemify `size` (milli) of a text `height_milli` high, rounded half up (`i32::MAX` past
+/// the range).
 pub fn size_of_height(height_milli: i64) -> i32 {
-    let out = i32::try_from((height_milli + 5) / 10).unwrap_or(i32::MAX);
+    let per = i64::from(HEIGHT_PER_SIZE_MILLI);
+    let out = i32::try_from((height_milli + per / 2) / per).unwrap_or(i32::MAX);
     debug_assert!(height_milli < 0 || out >= 0);
     out
 }
@@ -756,22 +757,21 @@ mod tests {
         }
     }
 
-    /// The export height of a size against a float reference: ×10, rounded half up to
+    /// The export height of a size against a float reference: ×50, rounded half up to
     /// whole 1/160 inch (1000 milli), at least one unit.
     #[test]
     fn text_heights_round_to_whole_database_units() {
         for size in -2_000..=200_000 {
-            let h = f64::from(size) * 10.0 / 1000.0;
+            let h = f64::from(size) * 50.0 / 1000.0;
             let want = ((h + 0.5).floor() * 1000.0).max(1000.0) as i32;
             assert_eq!(height_of_size(size), want, "size {size}");
         }
-        // The live observations (Virtuoso): 0.18 → 0.2, 0.25 → 0.3.
-        assert_eq!(size_of_height(i64::from(height_of_size(180))), 200);
-        assert_eq!(size_of_height(i64::from(height_of_size(250))), 300);
-        // Import of an export: the size rounded half up to 0.1, never below it.
+        assert_eq!(size_of_height(i64::from(height_of_size(180))), 180);
+        assert_eq!(size_of_height(i64::from(height_of_size(250))), 260);
+        // Import of an export: the size rounded half up to 0.02, never below it.
         for size in 0..=50_000 {
             let back = size_of_height(i64::from(height_of_size(size)));
-            assert_eq!(back, ((size + 50) / 100 * 100).max(100), "size {size}");
+            assert_eq!(back, ((size + 10) / 20 * 20).max(20), "size {size}");
         }
     }
 
@@ -780,7 +780,7 @@ mod tests {
     #[test]
     fn huge_text_sizes_saturate() {
         let top = i32::MAX / 1000 * 1000;
-        for size in [i32::MAX / 10, i32::MAX / 10 + 1, 300_000_000, i32::MAX] {
+        for size in [i32::MAX / 50, i32::MAX / 50 + 1, 300_000_000, i32::MAX] {
             assert_eq!(height_of_size(size), top, "size {size}");
         }
         assert_eq!(height_of_size(i32::MIN), 1000);
@@ -792,7 +792,7 @@ mod tests {
         // 1/16 inch at 160 DBU per inch and at the exporter's own resolution.
         assert_eq!(height_from_virtuoso(10, 160), 10_000);
         assert_eq!(height_from_virtuoso(10_000, 160_000), 10_000);
-        assert_eq!(size_of_height(height_from_virtuoso(10, 160)), 1000);
+        assert_eq!(size_of_height(height_from_virtuoso(10, 160)), 200);
     }
 
     #[test]

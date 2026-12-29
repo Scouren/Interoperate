@@ -3,7 +3,7 @@ top rclive_tb.shbench for Ngspice
 schemify 1 shprim
   provenance "virtuoso analogLib/cap"
   vibox -40 -40 40 40
-  vsym e876d010f92213f6
+  vsym 747826eacef33825
 
 pin PLUS inout 0 0
   vplabel 0 0 R0 centerLeft stick 10000
@@ -22,13 +22,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == analogLib/res.shprim
 schemify 1 shprim
   provenance "virtuoso analogLib/res"
   vibox -40 -40 40 40
-  vsym 3d126e49cd581b2c
+  vsym 441704ce0bc0ca4b
 
 pin PLUS inout 0 0
   vplabel 0 0 R0 centerLeft stick 10000
@@ -48,13 +48,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == analogLib/vpulse.shprim
 schemify 1 shprim
   provenance "virtuoso analogLib/vpulse"
   vibox -40 -40 40 40
-  vsym d5f9fa34d75fe11a
+  vsym ba90b3aa94ccd491
 
 pin PLUS inout 0 0
   vplabel 0 0 R0 centerLeft stick 10000
@@ -89,13 +89,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == rcfilter.shcomp
 schemify 1 shcomp
   doc "RC low-pass section: R from in to out, C from out to gnd (live Virtuoso kit fixture)"
   prefix X
-  vsym a8a2064e8dda732f
+  vsym 99c88c82441af08a
   vsch f446799ed13dc48f
   vcdf abd87641e9723a8a
   vcdfrec "(\"cdf\" \"\")"

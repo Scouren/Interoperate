@@ -1,7 +1,7 @@
 schemify 1 shprim
   provenance "virtuoso demo/shapes"
   vibox -62 -42 62 42
-  vsym 1a2f9318832aa0a9
+  vsym 5908b1c6e56b8638
 
 pin A in -60 0
   vplabel 4 0 R0 centerLeft stick 6000
@@ -57,25 +57,25 @@ line 0 -40 0 -20
 line 0 40 0 20
 
 stext -20 -25 R0 SHAPES
-  size 0.8
+  size 0.16
   hcenter
   vcenter
   vlabel annotate drawing centerCenter stick normal SHAPES SHAPES
 stext -50 -30 R0 {name}
-  size 0.8
+  size 0.16
   vlabel instance label lowerLeft stick NLP [@instanceName] {name}
 stext -50 30 R0 {cell}
-  size 0.8
+  size 0.16
   vlabel device label upperLeft stick NLP [@partName] {cell}
 stext 30 -20 R270 w={w}
-  size 0.6
+  size 0.12
   vlabel annotate drawing lowerLeft stick NLP [@w:w=%] w={w}
 stext 30 -10 R0 l={l}
-  size 0.6
+  size 0.12
   vlabel annotate drawing lowerLeft stick NLP [@l:l=%:none] l={l}
 stext 30 10 R0 {name}
-  size 0.6
+  size 0.12
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 stext 30 20 R0 l={l}
-  size 0.6
+  size 0.12
   vlabel annotate drawing lowerLeft stick IL cdsParam(2) l={l}

@@ -24,7 +24,7 @@ port 0p0001 0 0 R0 A
 schemify 1 shprim
   provenance "virtuoso zpdk/ar"
   vibox -40 -40 40 40
-  vsym 0d6270b93aef47bc
+  vsym 0bb5fd2562b0913b
 
 pin A inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -43,14 +43,14 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == zpdk/chaos.shprim
 schemify 1 shprim
   provenance "virtuoso zpdk/chaos"
   vibox -40 -40 40 40
   vinputs pp qq
-  vsym 4e6c269e590af810
+  vsym 18dc0d1fa9adb9a7
 
 pin A inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -70,13 +70,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == zpdk/fing.shprim
 schemify 1 shprim
   provenance "virtuoso zpdk/fing"
   vibox -40 -40 40 40
-  vsym 1cb6a8242f121091
+  vsym 34538332e696cd26
 
 pin A inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -94,13 +94,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == zpdk/sel.shprim
 schemify 1 shprim
   provenance "virtuoso zpdk/sel"
   vibox -40 -40 40 40
-  vsym b3eed7dde288a0bb
+  vsym 0eeca1f37eb960f8
 
 pin A inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -122,13 +122,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == zpdk/tab.shprim
 schemify 1 shprim
   provenance "virtuoso zpdk/tab"
   vibox -40 -40 40 40
-  vsym 9d0acf0507fa083e
+  vsym 96a14afee00443fd
 
 pin A inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -145,13 +145,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == zpdk/wide.shprim
 schemify 1 shprim
   provenance "virtuoso zpdk/wide"
   vibox -40 -40 40 40
-  vsym e00daed30725fef9
+  vsym f535e61b19c810be
 
 pin A inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -194,13 +194,13 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
 == zpdk/zeta.shprim
 schemify 1 shprim
   provenance "virtuoso zpdk/zeta"
   vibox -40 -40 40 40
-  vsym 8430352bf4c9f135
+  vsym 12a4858f40c43322
 
 pin A inout 0 -40
   vplabel 0 0 R0 centerLeft stick 10000
@@ -226,5 +226,5 @@ impl spice spice
 rect -20 -20 20 20
 
 stext 0 -30 R0 {name}
-  size 1
+  size 0.2
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}

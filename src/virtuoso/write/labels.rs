@@ -53,7 +53,7 @@ pub(super) fn with_flags(mut l: Label, vflags: &[&str]) -> Label {
     l
 }
 
-/// `height = size × 10_000` milli (§3.5); `size` absent → `default_milli`.
+/// The height of the text of record `r`; `size` absent → `default_milli`.
 pub(super) fn height(c: &Cell, r: u32, default_milli: i32) -> i32 {
     let s = c
         .attr(r, "size")

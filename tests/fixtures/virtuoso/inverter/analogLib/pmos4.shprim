@@ -1,7 +1,7 @@
 schemify 1 shprim
   provenance "virtuoso analogLib/pmos4"
   vibox -22 -32 25 32
-  vsym 99adbc7d22ee7ccc
+  vsym 13d39b393d1f3ec3
 
 pin D inout 20 30
   vplabel none
@@ -36,5 +36,5 @@ poly 5 -15 20 -15 20 -30
 poly 5 15 20 15 20 30
 
 stext 25 -8 R0 {name}
-  size 0.6
+  size 0.12
   vlabel annotate drawing7 lowerLeft stick IL cdsName() {name}
