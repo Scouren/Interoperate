@@ -145,7 +145,7 @@ The full synopsis (`schemify-interop` with no command prints the same usage):
 ```text
 schemify-interop virtuoso-export <project> <cell-file|dir>... -o <file.sfyx> [--lib L=V]... [--core-cells]
 schemify-interop virtuoso-import <project> <file.sfyx> [--lib L=V]... [--analoglib]
-schemify-interop virtuoso-pull   <project> --host <ssh name> --vlib <lib> [--cell <cell>]... [--ref <vlib>]... [--no-maestro] [--analoglib] [--lib L=V]...   (one command each way, below)
+schemify-interop virtuoso-pull   <project> --host <ssh name> --vlib <lib> [--cell <cell>]... [--ref <vlib>]... [--pins] [--no-maestro] [--analoglib] [--lib L=V]...   (one command each way, below)
 schemify-interop virtuoso-push   <project> <cell-file|dir>... --host <ssh name> [--into <vlib>] [--overwrite] [--callbacks] [--core-cells] [--lib L=V]...
 schemify-interop xschem-export   <project> <cell-file|dir>... -o <dir>
 schemify-interop xschem-import   <lib-dir>... -o <out-dir> [--root <dir>]... [--models <file>[:<section>]]... [--xschemrc <file>]...
@@ -175,7 +175,7 @@ When Virtuoso runs on a host you reach with ssh, two commands do what the by-han
 below do:
 
 ```
-schemify-interop virtuoso-pull <project> --host <ssh name> --vlib <lib> [--cell <cell>]... [--ref <vlib>]... [--no-maestro] [--analoglib] [--lib L=V]...
+schemify-interop virtuoso-pull <project> --host <ssh name> --vlib <lib> [--cell <cell>]... [--ref <vlib>]... [--pins] [--no-maestro] [--analoglib] [--lib L=V]...
 schemify-interop virtuoso-push <project> <cell-file|dir>... --host <ssh name> [--into <vlib>] [--overwrite] [--callbacks] [--core-cells] [--lib L=V]...
 ```
 
@@ -198,8 +198,15 @@ Only masters from `analogLib`, `basic` and the `--ref` libraries leave the host,
 symbols and CDF. So a PDK's devices stay on the host unless you name their library. An instance of a master that was not dumped
 keeps that master. If `interop.map` sends the master to a local cell, the instance goes there
 as usual. If not, the import report has one `needs_review:master` row per such master, and the
-pull's summary counts them per library and prints the `--ref` flags that would bring them. To
-dump the masters of `myPdk` too, if you may copy that PDK's symbols and CDF:
+pull's summary counts them per library and prints the `--ref` flags that would bring them.
+
+With `--pins` (`SfyExport ... ?pins t`) the dump also says where the pins of such a master are: its
+terminals' names, directions and pin boxes, which is where your design's wires end, and nothing
+else of it. The import then draws a device around them (a MOSFET, a bipolar, a resistor, a
+capacitor, an inductor, a diode or a box, by the names) and the wires meet it. It has no netlist
+format. A device `interop.map` binds to a local cell is lined up with those pins too.
+
+To dump the masters of `myPdk` too, if you may copy that PDK's symbols and CDF:
 
 ```sh
 schemify-interop virtuoso-pull proj --host pdkhost --vlib myLib --ref myPdk

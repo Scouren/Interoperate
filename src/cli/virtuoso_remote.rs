@@ -4,7 +4,7 @@
 use super::*;
 use crate::sfyx;
 
-const USAGE: &str = "usage: schemify-interop virtuoso-pull <project-dir> --host <ssh name> --vlib <lib> [--cell <cell>]... [--ref <vlib>]... [--no-maestro] [--analoglib] [--lib L=V]...
+const USAGE: &str = "usage: schemify-interop virtuoso-pull <project-dir> --host <ssh name> --vlib <lib> [--cell <cell>]... [--ref <vlib>]... [--pins] [--no-maestro] [--analoglib] [--lib L=V]...
        schemify-interop virtuoso-push <project-dir> <cell-file|dir>... --host <ssh name> [--into <vlib>] [--overwrite] [--callbacks] [--core-cells] [--lib L=V]...";
 
 /// The settings the batch session takes from the environment the command runs in:
@@ -152,8 +152,8 @@ pub(super) fn remote(cmd: &str, host: &str, script: &str) -> (u8, String) {
 /// `virtuoso-pull <project-dir> --host <h> --vlib <lib> ...`: `SfyExport` of `<lib>` (the
 /// `--cell`s, or every cell) on host `<h>`, then `virtuoso-import` of that dump, kept at
 /// `.schemify/virtuoso/<lib>.sfyx` beside its report. Only masters in `analogLib`, `basic`
-/// and the `--ref` libraries are dumped; each other master that resolves to no cell
-/// here is a `needs_review:master` row, counted per library in the summary. 0 imported, 1
+/// and the `--ref` libraries are dumped, with `--pins` where the pins of the others are; each
+/// of those that resolves to no cell here is a `needs_review:master` row, counted per library in the summary. 0 imported, 1
 /// refused (on the host or by the import), 2 usage, I/O or a failed session.
 pub(super) fn virtuoso_pull(args: &[String]) -> u8 {
     let usage = || {
@@ -164,14 +164,21 @@ pub(super) fn virtuoso_pull(args: &[String]) -> u8 {
         return usage();
     };
     // The libraries whose masters may leave the host: Cadence's own, and each `--ref`.
-    let (mut host, mut vlib, mut cells, mut refs, mut maestro) =
-        (None, None, Vec::new(), vec!["analogLib", "basic"], true);
+    let (mut host, mut vlib, mut cells, mut refs, mut maestro, mut pins) = (
+        None,
+        None,
+        Vec::new(),
+        vec!["analogLib", "basic"],
+        true,
+        false,
+    );
     // virtuoso-import's arguments: the dump's path goes in at 1 once the library is known.
     let mut import = vec![project.clone(), String::new()];
     let mut it = rest.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
             "--no-maestro" => maestro = false,
+            "--pins" => pins = true,
             k @ ("--host" | "--vlib" | "--cell" | "--ref") => {
                 let Some(v) = it.next() else { return usage() };
                 match k {
@@ -197,6 +204,7 @@ pub(super) fn virtuoso_pull(args: &[String]) -> u8 {
     call.push_str(&skill_list(&cells));
     call.push_str(" ?ref");
     call.push_str(&skill_list(&refs));
+    call.push_str(if pins { " ?pins t" } else { "" });
     call.push_str(if maestro { ")" } else { " ?maestro nil)" });
     let env = |k: &str| std::env::var(k).ok();
     let script = batch_script("virtuoso-pull", &call, None, env);
@@ -236,9 +244,14 @@ pub(super) fn virtuoso_pull(args: &[String]) -> u8 {
         let libs: Vec<String> = missing.iter().map(|(l, n)| format!("{l} {n}")).collect();
         let flags: Vec<String> = missing.keys().map(|l| format!("--ref {l}")).collect();
         println!(
-            "virtuoso-pull: {} master(s) not dumped and not in this project or interop.map ({}): their instances keep them as masters ({report}); `{}` dumps them",
+            "virtuoso-pull: {} master(s) not dumped and not in this project or interop.map ({}): {} ({report}); `{}` dumps them",
             missing.values().sum::<usize>(),
             libs.join(", "),
+            if pins {
+                "drawn around their pins"
+            } else {
+                "their instances keep them as masters, and `--pins` draws them around their pins"
+            },
             flags.join(" ")
         );
     }

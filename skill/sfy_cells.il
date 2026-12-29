@@ -17,9 +17,10 @@
 ;; Dumps cells (names; nil = every cell) of library lib to path, with the closure of their
 ;; schematic masters inside lib as "design" cells and, with ref t, every master outside lib
 ;; as a "ref" cell (the views instances use, plus CDF); with ref a list of library names,
-;; only the masters in those libraries (the others never leave the host). Writes
-;; <path>.log; t on PASS.
-(procedure (SfyExport path lib cells @key (ref t) (maestro t))
+;; only the masters in those libraries (the others never leave the host), or with pins t
+;; of the others where their pins are (names, directions, boxes), which is where the design's
+;; wires end. Writes <path>.log; t on PASS.
+(procedure (SfyExport path lib cells @key (ref t) (maestro t) (pins nil))
   (let ((sfyLogPort (SfyLogOpen path)) (sfyCountTab (makeTable "sfyCounts" nil))
         (sfyCountKeys nil) (sfyFails 0) (design nil) (refs nil))
     (SfyLog (sprintf nil "SfyExport %s library %s" path lib))
@@ -30,8 +31,13 @@
       (unless (errset
                 (progn
                   (setq design (SfyDesignClosure lib (or cells (SfyCellNames lib))))
-                  (when ref (setq refs (SfyRefMasters lib design)))
-                  (when (listp ref) (setq refs (setof e refs (member (car e) ref))))
+                  (when (or ref pins) (setq refs (SfyRefMasters lib design)))
+                  (when (listp ref)
+                    (setq refs
+                      (append (setof e refs (member (car e) ref))
+                        (and pins
+                          (mapcar (lambda (e) (list (car e) (cadr e) (caddr e) t))
+                            (setof e refs (not (member (car e) ref))))))))
                   (SfyDumpFile path refs (SfyDesignViews lib design)
                     (and maestro lib) design))
                 t)
@@ -154,7 +160,8 @@
                                      (arrayref tab k0)))
             keys))))))
 
-;; Writes cells, a list of (lib cell views), with a lib record at each library change.
+;; Writes cells, a list of (lib cell views), with a lib record at each library change; of
+;; (lib cell views t) its pins alone.
 (procedure (SfyDumpCells port cells role)
   (let ((cur nil))
     (foreach e cells
@@ -165,7 +172,11 @@
       ;; One cell's SKILL error costs that cell (its records so far stay; the import
       ;; reports what does not fit), logged with its message, not the whole dump.
       (printf "schemify: dumping %s/%s\n" (car e) (cadr e))
-      (unless (errset (SfyDumpCell port (car e) (cadr e) role (caddr e)) t)
+      (unless (errset
+                (if (cadddr e)
+                  (SfyDumpPins port (car e) (cadr e) (caddr e))
+                  (SfyDumpCell port (car e) (cadr e) role (caddr e)))
+                t)
         (SfyRefuse 0 (sprintf nil "%s/%s: SKILL error %s" (car e) (cadr e) (SfyErrMsg)))))))
 
 ;; ("libcdf" params libInit) when library lib has a base library CDF (its parameter count)
@@ -190,6 +201,31 @@
       (when (equal role "design")
         (SfyDumpTextViews port lib cell views)
         (when (fboundp 'SfyCfgDump) (SfyCfgDump port lib cell))))))
+
+;; Of one cell its record and, for each view, its drawn terminals and their pin boxes: no CDF,
+;; no shape, no label. One missing from cds.lib is left out, as without pins.
+(procedure (SfyDumpPins port lib cell views)
+  (let ((cv nil) (figs nil) (nm nil) (b nil))
+    (when (ddGetObj lib cell)
+      (SfyPut port "cell" (list cell "ref"))
+      (foreach v views
+        (setq cv (dbOpenCellViewByType lib cell v nil "r"))
+        (when cv
+          (setq figs (setof f (getSGq cv shapes) (getSGq f pin)))
+          (SfyPut port "cv" (list v (getSGq cv cellViewType) 160000))
+          (foreach t0 (SfySortByKey
+                        (mapcar (lambda (x) (list (getSGq x name) x)) (getSGq cv terminals)))
+            (setq nm (car t0))
+            (when (setof f figs (equal (getSGq (getSGq (getSGq f pin) term) name) nm))
+              (SfyPut port "term" (list nm (getSGq (cadr t0) direction) ""))))
+          (SfyEmit port "pinfig"
+            (mapcar (lambda (f)
+                      (setq b (cons (getSGq (getSGq (getSGq f pin) term) name)
+                                (SfyBoxDbu (getSGq f bBox) 160000)))
+                      (list b f b))
+              figs)
+            (makeTable "sfyPins" nil) 0)
+          (dbClose cv))))))
 
 ;; ---------------------------------------------------------------- CDF
 

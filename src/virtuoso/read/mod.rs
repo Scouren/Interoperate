@@ -10,7 +10,8 @@
 //!
 //! Submodules, one concern each: `dump` (records → tables), `cdf` (CDF, simInfo, §6.3),
 //! `ctx` (the import's lookup tables and units), `symbol` (`build`: one cell's document and
-//! its symbol), `schematic` (`schematic_in`), `stash` (cellview properties, §7.3) and
+//! its symbol), `schematic` (`schematic_in`), `sketch` (the symbol of a master that stayed on the
+//! host), `stash` (cellview properties, §7.3) and
 //! `labels` (label values and placement). This file keeps the entry points.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -41,6 +42,7 @@ mod ctx;
 mod dump;
 mod labels;
 mod schematic;
+mod sketch;
 mod stash;
 mod symbol;
 #[cfg(test)]
@@ -147,7 +149,7 @@ fn one_ground(doc: &Document<'static>) -> Option<Document<'static>> {
 /// no cell file in the project, directly or through `interop.map`), in place of one per
 /// instance: its instances keep it as their master. A dump made with `SfyExport ?ref` naming
 /// libraries leaves the masters of every other library out.
-fn group_missing_masters(notes: &mut Notes) {
+fn group_missing_masters(sketched: &BTreeSet<String>, notes: &mut Notes) {
     // master → (instances, the first one)
     let mut g: BTreeMap<String, (usize, String)> = BTreeMap::new();
     notes.rows.retain(|r| {
@@ -166,6 +168,13 @@ fn group_missing_masters(notes: &mut Notes) {
             format!(
                 "not in the dump and no cell in the project: {n} instance(s) keep it as their master (e.g. {first})"
             ),
+        );
+    }
+    for master in sketched {
+        notes.review(
+            "master",
+            master,
+            "only its pins are in the dump: drawn from their names, no netlist format",
         );
     }
 }
@@ -491,7 +500,8 @@ pub fn import(
     opts: &ImportOptions,
 ) -> Result<Import, Vec<String>> {
     let recs = sfyx::read(sfyx).map_err(|e| vec![e.to_string()])?;
-    let d = dump(&recs).map_err(|e| vec![e.to_string()])?;
+    let mut d = dump(&recs).map_err(|e| vec![e.to_string()])?;
+    let sketched = sketch::sketch(&mut d, existing, opts);
     let mut notes = Notes::default();
     for r in &d.unknown {
         notes.dropped(
@@ -504,7 +514,7 @@ pub fn import(
     let ctx = Ctx::new(&d, existing, map, opts, &mut notes);
     let fr = fresh(&ctx, &mut notes);
     group_kit_callbacks(&mut notes);
-    group_missing_masters(&mut notes);
+    group_missing_masters(&sketched, &mut notes);
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut new_libs: BTreeMap<String, String> = BTreeMap::new();
     let manifest = existing

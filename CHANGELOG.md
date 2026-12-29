@@ -18,6 +18,11 @@ All notable changes to interop are listed here. The format follows
   Schemify's five times too small in Virtuoso. Both now have the height they are drawn with.
 - `virtuoso-import`: the comparison with Virtuoso's own nets covers a cell's pins, and devices
   `interop.map` binds to other pin names. A net such a device lost had no report row.
+- Added: `virtuoso-pull --pins` and `SfyExport ?pins t`. Of a master that stays on the host the dump
+  says where its pins are, and the import draws a device around them, which the wires meet.
+- Fixed: a device `interop.map` binds to a cell with its pins elsewhere lost its nets on import. It
+  is placed so that its pins land on the master's, as an analogLib device is; a pin that still
+  misses is joined by labels.
 - Removed: the wasm guest (`interop.wasm`, `build.sh`, `wasm/schemify.project`). Schemify runs
   `schemify-interop plugin`. The program is now built for speed, not for a small module.
 

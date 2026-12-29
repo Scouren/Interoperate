@@ -320,6 +320,33 @@ fn only_the_ref_libraries_masters_leave_the_host() {
     let report =
         std::fs::read_to_string(dir.join("p2/.schemify/virtuoso/work.report.txt")).unwrap();
     assert!(!report.contains("needs_review:master"), "{report}");
+    // With --pins it is the pins that travel and nothing else, and M1 is drawn around them.
+    let mut more = pull("p4").to_vec();
+    more.push("--pins");
+    let out = cli(&mut i, &dir, &more);
+    ok(&out, "pull --pins");
+    let dump = std::fs::read_to_string(dir.join("p4/.schemify/virtuoso/work.sfyx")).unwrap();
+    let kit: Vec<&str> = dump
+        .lines()
+        .skip_while(|l| *l != r#"("lib" "pdk")"#)
+        .skip(1)
+        .take_while(|l| !l.starts_with("(\"lib\""))
+        .map(|l| l.split('"').nth(1).unwrap())
+        .collect();
+    assert_eq!(kit[..2], ["cell", "cv"], "{dump}");
+    assert!(
+        kit.len() > 2 && kit[2..].iter().all(|t| ["term", "pinfig"].contains(t)),
+        "{kit:?}"
+    );
+    let report =
+        std::fs::read_to_string(dir.join("p4/.schemify/virtuoso/work.report.txt")).unwrap();
+    assert!(
+        report.contains("needs_review:master\tpdk/nch\tonly its pins are in the dump"),
+        "{report}"
+    );
+    assert!(!report.contains("needs_review:connectivity"), "{report}");
+    let nch = std::fs::read_to_string(dir.join("p4/pdk/nch.shprim")).unwrap();
+    assert!(nch.contains("\npoly ") && nch.contains("{name}"), "{nch}");
     // Not dumped but in interop.map: M1 goes to the mapped cell as usual.
     let p3 = dir.join("p3");
     std::fs::create_dir_all(p3.join("fkit")).unwrap();

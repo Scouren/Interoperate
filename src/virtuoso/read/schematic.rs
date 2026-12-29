@@ -71,6 +71,18 @@ pub(super) fn schematic_in(
     // labels that join a pin of another view to the symbol's (S3).
     let mut figs: Vec<([i32; 4], [i32; 2])> = Vec::new();
     let mut joins: Vec<Join> = Vec::new();
+    // Where the loader's own stubs end: they go below, with the pins they connected.
+    let stubs: BTreeSet<[i32; 2]> = sv
+        .wires
+        .iter()
+        .filter(|w| prop(w.r, "schemifyStub").is_some())
+        .flat_map(|w| &w.pts)
+        .map(|p| pt(*p, upi, "wire", &cell, &mut Notes::default()))
+        .collect();
+    let mut nets: BTreeMap<u32, Vec<&Conn>> = BTreeMap::new();
+    for t in &sv.tnets {
+        nets.entry(t.r).or_default().push(t);
+    }
     // Instances.
     for inst in &sv.insts {
         tally.out += 1;
@@ -235,12 +247,19 @@ pub(super) fn schematic_in(
             }
         };
         let id = ids.next(id_of(inst.r), &reserved);
+        let nets = nets.get(&inst.r).map_or(&[][..], Vec::as_slice);
+        let (here, off) = map_place(ctx, inst, &m, (o, at), nets);
+        joins.extend(
+            off.into_iter()
+                .filter(|(a, ..)| !stubs.contains(a))
+                .flat_map(|(a, b, n)| [(a, n.text.clone(), n.global), (b, n.text, n.global)]),
+        );
         doc.begin_record(RecordKind::Inst);
         doc.push_field(&id);
         doc.push_field(&cref);
         doc.push_attr("at");
-        doc.push_value_coord(at[0]);
-        doc.push_value_coord(at[1]);
+        doc.push_value_coord(here[0]);
+        doc.push_value_coord(here[1]);
         doc.push_value(o.as_str());
         push_attr(doc, "name", &[&profile::inst_from_virtuoso(&inst.name)]);
         let props: Vec<&Prop> = by_owner.get(&inst.r).cloned().unwrap_or_default();
@@ -984,6 +1003,59 @@ pub(super) fn schematic_in(
 /// A label joining a pin of a view other than the symbol to the symbol's (S3): point, net
 /// (Schemify syntax), global.
 pub(super) type Join = ([i32; 2], String, bool);
+
+/// A pin a map row's cell has elsewhere: where the master's was, where it is, its net.
+type Moved = ([i32; 2], [i32; 2], profile::Net);
+
+/// Where the cell a map row gives `inst` (orientation and origin `place`) goes, so that its pins
+/// land on those of the master it replaces, when the dump has them; and of each pin that still
+/// misses, where the master's was, where it is now, and Virtuoso's net there (`nets`).
+fn map_place(
+    ctx: &Ctx<'_>,
+    inst: &Inst,
+    m: &Master,
+    place: (Orient, [i32; 2]),
+    nets: &[&Conn],
+) -> ([i32; 2], Vec<Moved>) {
+    let (o, at) = place;
+    let (Some(row), Some(new), Some(old)) = (
+        m.row.map(|r| &ctx.map.maps[r]),
+        &m.iface,
+        ctx.find(&inst.lib, &inst.cell)
+            .and_then(|j| ctx.ifaces[j].as_ref()),
+    ) else {
+        return (at, Vec::new());
+    };
+    // The row's pins that both symbols draw: the terminal, the two places in the symbols.
+    let mut terms = Vec::new();
+    let mut old_at = Vec::new();
+    let mut new_pins = Vec::new();
+    for (name, term) in &row.pins {
+        let was = net_from_virtuoso(term).text;
+        let a = old
+            .pins
+            .iter()
+            .find(|p| p.name == was && p.inherit.is_none());
+        let b = new.pins.iter().find(|p| p.name == *name);
+        if let (Some(a), Some(b)) = (a, b) {
+            terms.push(term);
+            old_at.push(a.at);
+            new_pins.push((name.clone(), b.at));
+        }
+    }
+    let pairs: Vec<(usize, String)> = new_pins.iter().map(|p| p.0.clone()).enumerate().collect();
+    let to = crate::align::fit_instance(&old_at, &pairs, &new_pins, o, at).unwrap_or(at);
+    let put = |p, at| crate::design::place(p, o, at).unwrap_or(at);
+    let off = (0..terms.len())
+        .map(|k| (put(old_at[k], at), put(new_pins[k].1, to), terms[k]))
+        .filter(|(a, b, _)| a != b)
+        .filter_map(|(a, b, term)| {
+            let t = nets.iter().find(|t| t.term == *term)?;
+            Some((a, b, net_from_virtuoso(&t.net)))
+        })
+        .collect();
+    (to, off)
+}
 
 /// The pin figures of `inst` (orientation and origin `place`, Schemify units) in the view
 /// it is placed through, into `figs`. When that view is not the one its master's Schemify

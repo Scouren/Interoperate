@@ -389,6 +389,73 @@ fn a_mapped_master_that_is_not_in_the_dump_loses_no_net_silently() {
     );
 }
 
+/// The same with the kit's pins in the dump (`?pins t`): the core device's pins are joined to
+/// where the kit's were, and no net is lost.
+#[test]
+fn a_mapped_master_whose_pins_are_known_keeps_its_nets() {
+    let dump = r#"("sfyx" 1 "test")
+("lib" "kit")
+("cell" "nch" "ref")
+("cv" "symbol" "schematicSymbol" 160000)
+("term" "B" "inputOutput" "")
+("term" "D" "inputOutput" "")
+("term" "G" "input" "")
+("term" "S" "inputOutput" "")
+("pinfig" 1 "B" 35000 -5000 45000 5000)
+("pinfig" 2 "D" 35000 25000 45000 35000)
+("pinfig" 3 "G" -5000 -5000 5000 5000)
+("pinfig" 4 "S" 35000 -35000 45000 -25000)
+("lib" "w")
+("cell" "sw" "design")
+("cv" "schematic" "schematic" 160000)
+("pinfig" 1 "D" 35000 45000 45000 55000 "inputOutput")
+("pinfig" 2 "G" -25000 -5000 -15000 5000 "input")
+("pinfig" 3 "S" 35000 -55000 45000 -45000 "inputOutput")
+("inst" 4 "M0" "kit" "nch" "symbol" 0 0 "R0")
+("wire" 5 (-20000 0 0 0) 0)
+("wire" 6 (40000 30000 40000 50000) 0)
+("wire" 7 (40000 0 40000 -30000) 0)
+("wire" 8 (40000 -30000 40000 -50000) 0)
+("tnet" 4 "B" "S")
+("tnet" 4 "D" "D")
+("tnet" 4 "G" "G")
+("tnet" 4 "S" "S")
+("end")
+"#;
+    let bound = "map core:nmos4 virtuoso kit nch\n  pin d D\n  pin g G\n  pin s S\n  pin b B\n";
+    // A kit whose bulk pin is elsewhere than the core device's: that one by a label pair.
+    let odd = dump
+        .replace(
+            "\"B\" 35000 -5000 45000 5000",
+            "\"B\" 45000 -5000 55000 5000",
+        )
+        .replace("(40000 0 40000 -30000)", "(50000 0 40000 -30000)");
+    // A bulk pin on no wire: its instance names the net.
+    let bulk = dump
+        .replace("(\"wire\" 7 (40000 0 40000 -30000) 0)\n", "")
+        .replace("\"B\" \"S\")", "\"B\" \"VSS!\")")
+        .replace(
+            "(\"tnet\" 4 \"B\"",
+            "(\"prop\" 4 \"B\" \"netSet\" \"VSS!\")\n(\"tnet\" 4 \"B\"",
+        );
+    assert!(bulk.contains("netSet") && !bulk.contains("\"wire\" 7"));
+    for (dump, map, labels) in [
+        (dump, "", 0),
+        (&bulk, "", 0),
+        (dump, bound, 0),
+        (&odd, bound, 2),
+    ] {
+        let map = Mapping::parse(map).expect("a map");
+        let imp = virtuoso::import(dump, &Files::new(), &map, &ImportOptions::default())
+            .expect("the dump imports");
+        let report = imp.notes.text();
+        assert!(!report.contains("needs_review:connectivity"), "{report}");
+        let (_, sw) = imp.files.iter().find(|f| f.0 == "w/sw.shbench").unwrap();
+        let sw = String::from_utf8_lossy(sw);
+        assert_eq!(sw.matches("vjoin").count(), labels, "{sw}");
+    }
+}
+
 #[test]
 fn cds_param_counts_value_only_words() {
     // A `-` word of paramLabelSet shows its value only, and is still a word.

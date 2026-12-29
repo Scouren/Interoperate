@@ -96,6 +96,18 @@ pub(super) fn slib_of(vlib: &str, opts: &ImportOptions) -> String {
     }
 }
 
+/// Schemify library → directory: the manifest's, then the options'.
+pub(super) fn libs_of(existing: &Files, opts: &ImportOptions) -> BTreeMap<String, String> {
+    let mut libs = existing
+        .get("schemify.project")
+        .and_then(|m| crate::design::manifest_libs(m).ok())
+        .unwrap_or_default();
+    for (l, d) in &opts.lib_dir {
+        libs.entry(l.clone()).or_insert_with(|| d.clone());
+    }
+    libs
+}
+
 pub(super) fn consumed(lib: &str, cell: &str) -> bool {
     (lib == "basic" && matches!(cell, "ipin" | "opin" | "iopin" | "noConn"))
         || devices::is_global_symbol(lib, cell)
@@ -109,13 +121,6 @@ impl<'a> Ctx<'a> {
         opts: &'a ImportOptions,
         notes: &mut Notes,
     ) -> Ctx<'a> {
-        let mut libs = existing
-            .get("schemify.project")
-            .and_then(|m| crate::design::manifest_libs(m).ok())
-            .unwrap_or_default();
-        for (l, d) in &opts.lib_dir {
-            libs.entry(l.clone()).or_insert_with(|| d.clone());
-        }
         let benches = dump
             .maestro
             .iter()
@@ -129,7 +134,7 @@ impl<'a> Ctx<'a> {
             map,
             opts,
             existing,
-            libs,
+            libs: libs_of(existing, opts),
             targets: Vec::new(),
             ifaces: Vec::new(),
             benches,
