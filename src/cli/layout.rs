@@ -80,9 +80,10 @@ fn write_tree(dir: &Path, files: &Files) -> Result<(), Failed> {
 
 /// The project directory of Virtuoso library `lib`.
 fn lib_dir(project: &Path, lib: &str) -> Result<String, Failed> {
-    let m = project.join("schemify.project");
-    let Ok(text) = std::fs::read(&m) else {
-        return Ok(lib.to_owned());
+    let text = match super::project::read(project) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => return Err((1, e.to_string())),
+        Err(_) => return Ok(lib.to_owned()),
     };
     let libs = crate::design::manifest_libs(&text).map_err(|e| (1, e.join("; ")))?;
     Ok(libs.get(lib).cloned().unwrap_or_else(|| lib.to_owned()))

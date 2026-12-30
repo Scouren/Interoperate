@@ -24,8 +24,14 @@ pub(super) fn virtuoso_refresh(args: &[String]) -> u8 {
     let mut paths = Vec::new();
     walk_cells(project, &mut paths);
     let mut files = crate::design::Files::new();
-    for p in paths.iter().chain([&project.join("schemify.project")]) {
-        match std::fs::read(p) {
+    let manifest = project.join(super::project::OLD);
+    for p in paths.iter().chain([&manifest]) {
+        let bytes = if *p == manifest {
+            super::project::read(project)
+        } else {
+            std::fs::read(p)
+        };
+        match bytes {
             Ok(b) => {
                 let rel = slash(p.strip_prefix(project).unwrap_or(p));
                 files.insert(rel, b);

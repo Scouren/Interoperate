@@ -194,8 +194,8 @@ fn design_hash(_root: &Path, bench: &str, _keys: &[String]) -> Result<String, (u
 /// The bench's display name for the run's `bench` sidecar: `lib:dir/stem`, or `dir/stem` in
 /// the project library (a `lib … path` directory of the manifest holds it, else the project).
 fn bench_name(root: &Path, bench: &str) -> Result<String, (u8, String)> {
-    let manifest = std::fs::read(root.join("schemify.project"))
-        .map_err(|e| (2, format!("schemify.project: {e}")))?;
+    let manifest =
+        super::project::read(root).map_err(|e| (2, format!("{}: {e}", root.display())))?;
     let libs = crate::design::manifest_libs(&manifest).unwrap_or_default();
     let bench = bench.replace('\\', "/");
     let stem = bench.rsplit_once('.').map_or(bench.as_str(), |(s, _)| s);

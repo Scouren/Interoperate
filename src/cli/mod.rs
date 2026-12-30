@@ -33,6 +33,7 @@ mod pdk_models;
 mod pdk_scan;
 mod plugin;
 mod plugin_json;
+mod project;
 mod virtuoso_refresh;
 mod virtuoso_remote;
 mod xschem_import;

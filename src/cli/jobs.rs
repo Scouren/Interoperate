@@ -132,7 +132,18 @@ pub(super) fn drive(
         match job.step() {
             Step::Read(paths) => {
                 for p in paths {
-                    let bytes = crate::reads::read(project.join(&p)).ok();
+                    let path = project.join(&p);
+                    let bytes = if path.ends_with(project::OLD) {
+                        match project::read(path.parent().unwrap_or(project)) {
+                            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => {
+                                eprintln!("schemify-interop: {e}");
+                                return Err(1);
+                            }
+                            got => got.ok(),
+                        }
+                    } else {
+                        crate::reads::read(path).ok()
+                    };
                     job.supply(&p, bytes);
                 }
             }
@@ -151,7 +162,11 @@ pub(super) fn drive(
                         eprintln!("schemify-interop: {}: {e}", dir.display());
                         return Err(2);
                     }
-                    if let Err(e) = std::fs::write(&path, b) {
+                    let wrote = match path.parent() {
+                        Some(dir) if path.ends_with(project::OLD) => project::write(dir, b),
+                        _ => std::fs::write(&path, b),
+                    };
+                    if let Err(e) = wrote {
                         eprintln!("schemify-interop: {}: {e}", path.display());
                         return Err(2);
                     }

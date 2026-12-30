@@ -6,6 +6,10 @@ All notable changes to interop are listed here. The format follows
 
 ## [Unreleased]
 
+- Fixed: every command read a project's libraries from `schemify.project` alone. A project with
+  today's `schemify.lua` had none, so an export of anything that uses a kit was refused, and an
+  import wrote its libraries where Schemify does not look. Both files are read and edited now; in
+  the Lua one only the rows that change (`src/cli/project.rs`).
 - Fixed: a Virtuoso import took what ADE answers for form fields nobody set (`maxiters` 150,
   `annotate` status, ...) for settings, so every tran, dc, ac and noise analysis came back as
   Spectre code and no longer ran in a SPICE simulator (`forms.tsv` lacked the rows). The mock Virtuoso now answers those fields as the real one does.

@@ -24,10 +24,9 @@ pub(super) fn pdk_derived(args: &[String]) -> u8 {
             return 2;
         }
     };
-    let manifest = project.join("schemify.project");
-    let libs = match std::fs::read(&manifest) {
+    let libs = match super::project::read(project) {
         Ok(b) => crate::design::manifest_libs(&b).unwrap_or_default(),
-        Err(e) => return io_err(&manifest, e),
+        Err(e) => return io_err(project, e),
     };
     let mut marked = 0;
     for d in &devs {

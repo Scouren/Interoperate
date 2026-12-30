@@ -173,7 +173,9 @@ fn remote_models(args: &[String]) -> Result<(String, u8), String> {
         return Err(format!("pdks.remote: {family} is no family name"));
     }
 
-    let manifest = read("schemify.project")?;
+    let manifest = super::project::read(root)
+        .map_err(|e| format!("the project's file: {e}"))
+        .map(|b| String::from_utf8_lossy(&b).into_owned())?;
     let to = match opt.get("--to") {
         Some(s) => (*s).to_owned(),
         None => pinned(root, &manifest)
@@ -212,7 +214,7 @@ fn remote_models(args: &[String]) -> Result<(String, u8), String> {
     let word = |c: u8| c.is_ascii_alphanumeric() || b"._+-/".contains(&c);
     if !path.starts_with('/') || !path.bytes().all(word) || path.split('/').any(|s| s == "..") {
         return Err(format!(
-            "{host} answered a models path schemify.project cannot hold"
+            "{host} answered a models path a project's file cannot hold"
         ));
     }
 
@@ -223,11 +225,8 @@ fn remote_models(args: &[String]) -> Result<(String, u8), String> {
         Some(i) => lines[i] = &set,
         None => lines.push(&set),
     }
-    let file = root.join("schemify.project");
-    let tmp = root.join("schemify.project.tmp");
-    std::fs::write(&tmp, lines.join("\n") + "\n")
-        .and_then(|()| std::fs::rename(&tmp, &file))
-        .map_err(|e| format!("schemify.project: {e}"))?;
+    super::project::write(root, (lines.join("\n") + "\n").as_bytes())
+        .map_err(|e| format!("the project's file: {e}"))?;
     let notes = match notes {
         0 => String::new(),
         n => format!(", {n} notes"),
